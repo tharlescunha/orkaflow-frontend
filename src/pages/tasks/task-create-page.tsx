@@ -83,6 +83,7 @@ type FormState = {
   execute_now: boolean;
   requested_start_at: string;
   priority: string;
+  is_test: boolean;
   timeout_seconds: string;
   inactivity_timeout_seconds: string;
   use_automation_defaults: boolean;
@@ -97,6 +98,7 @@ const initialFormState: FormState = {
   execute_now: true,
   requested_start_at: "",
   priority: "5",
+  is_test: false,
   timeout_seconds: "3600",
   inactivity_timeout_seconds: "600",
   use_automation_defaults: true,
@@ -486,6 +488,7 @@ export function TaskCreatePage() {
       automation_id: Number(form.automation_id),
       runner_id: form.runner_id ? Number(form.runner_id) : null,
       priority: Number(form.priority || 5),
+      is_test: form.is_test,
       requested_start_at: requestedStartAt,
       timeout_seconds: form.timeout_seconds
         ? Number(form.timeout_seconds)
@@ -694,6 +697,26 @@ export function TaskCreatePage() {
                 />
               </FormField>
 
+              <label
+                htmlFor="task-is-test"
+                className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-300 bg-white px-3 py-2.5"
+              >
+                <input
+                  id="task-is-test"
+                  type="checkbox"
+                  checked={form.is_test}
+                  onChange={(e) => handleChange("is_test", e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600"
+                />
+                <span className="text-sm">
+                  <span className="font-medium text-slate-700">Rodar como teste / desenvolvimento</span>
+                  <span className="block text-xs text-slate-500">
+                    A task aparece na lista de Tasks, mas não entra no dashboard, no &quot;precisa de atenção&quot;, nas
+                    estatísticas de erro nem nos avisos.
+                  </span>
+                </span>
+              </label>
+
               <div className="grid grid-cols-2 gap-4">
                 <FormField
                   label="Timeout (s)"
@@ -880,6 +903,7 @@ export function TaskCreatePage() {
                 }
               />
               <SummaryRow label="Prioridade" value={form.priority || "5"} />
+              <SummaryRow label="Tipo" value={form.is_test ? "Teste (fora das estatísticas)" : "Execução real"} />
               <SummaryRow
                 label="Dados"
                 value={

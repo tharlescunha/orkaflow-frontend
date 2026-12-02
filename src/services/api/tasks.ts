@@ -24,6 +24,8 @@ export type TaskListItem = {
   created_by_name?: string | null;
   schedule_id?: number | null;
   priority: number;
+  /** Execução de teste/desenvolvimento: fora do dashboard, dos alertas e das estatísticas de erro. */
+  is_test?: boolean;
   status: TaskStatus;
   requested_start_at?: string | null;
   started_at?: string | null;
@@ -156,6 +158,7 @@ export type TaskRead = {
   schedule_name?: string | null;
   parent_task_id: number | null;
   priority: number;
+  is_test?: boolean;
   status: TaskStatus;
   requested_start_at: string | null;
   started_at: string | null;
@@ -227,6 +230,8 @@ export type CreateTaskPayload = {
   correlation_id?: string | null;
   queue_name?: string | null;
   inactivity_timeout_seconds?: number | null;
+  /** Marca a execução como teste/desenvolvimento (fica fora do dashboard e das estatísticas de erro). */
+  is_test?: boolean;
   parameters?: CreateTaskParameterPayload[];
 };
 
@@ -260,6 +265,9 @@ export type ListTasksParams = {
   statuses?: TaskStatus[];
   automation_ids?: number[];
   runner_ids?: number[];
+
+  /** false = só execuções reais; true = só as de teste; omitido = todas. */
+  is_test?: boolean;
 };
 
 export async function listTasks(params: ListTasksParams = {}) {

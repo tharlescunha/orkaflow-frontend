@@ -606,7 +606,21 @@ export function TaskDetailPage() {
           description={task?.automation_name ? task.automation_name : "Execução, parâmetros, logs e telemetria."}
           backTo="/tasks"
           backLabel="Voltar para tasks"
-          meta={task?.status ? <StatusBadge status={task.status} /> : null}
+          meta={
+            task?.status ? (
+              <span className="inline-flex items-center gap-2">
+                <StatusBadge status={task.status} />
+                {task.is_test && (
+                  <span
+                    className="rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                    title="Execução de teste/desenvolvimento: fora do dashboard e das estatísticas de erro"
+                  >
+                    Teste
+                  </span>
+                )}
+              </span>
+            ) : null
+          }
           actions={
             <>
               {canCancelTask ? (

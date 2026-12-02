@@ -58,7 +58,8 @@ export function useSystemHealth(): SystemHealth {
   const failedQuery = useQuery({
     queryKey: ["health", "failed-tasks"],
     queryFn: () =>
-      listTasks({ statuses: ["error", "timeout", "forced_stop"], limit: 200 }),
+      // Execuções de teste/desenvolvimento não contam como falha (nem no menu, nem no aviso do topo).
+      listTasks({ statuses: ["error", "timeout", "forced_stop"], is_test: false, limit: 200 }),
     ...pollOptions,
   });
 

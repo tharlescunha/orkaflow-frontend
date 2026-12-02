@@ -531,7 +531,8 @@ export function TasksPage() {
               </thead>
               <tbody>
                 {filteredItems.map((task) => {
-                  const failed = task.status === "error" || task.status === "timeout";
+                  // Teste/desenvolvimento não é falha de verdade: a linha não fica vermelha.
+                  const failed = !task.is_test && (task.status === "error" || task.status === "timeout");
                   return (
                     <tr
                       key={task.id}
@@ -541,6 +542,14 @@ export function TasksPage() {
                       <td className={cn(table.tdMuted, "tabular-nums text-[13px]")}>#{task.id}</td>
                       <td className={table.td}>
                         <StatusBadge status={task.status} />
+                        {task.is_test && (
+                          <span
+                            className={cn(badge, tone.neutral, "mt-1")}
+                            title="Execução de teste/desenvolvimento: fora do dashboard e das estatísticas de erro"
+                          >
+                            teste
+                          </span>
+                        )}
                         {task.execution_mode === "retry" && (task.retry_count ?? 0) > 0 && (
                           <span
                             className={cn(badge, tone.info, "mt-1")}
