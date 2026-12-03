@@ -19,6 +19,8 @@ export type AutomationHealthTaskRead = {
   finished_at?: string | null;
   last_update_at?: string | null;
   final_message?: string | null;
+  /** Execução de teste/desenvolvimento (só aparece quando a automação não tem execução real). */
+  is_test?: boolean | null;
   execution_duration_seconds?: number | null;
 };
 

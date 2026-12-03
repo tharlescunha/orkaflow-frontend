@@ -41,7 +41,7 @@ import { createTask } from "@/services/api/tasks";
 import type { TaskStatus } from "@/services/api/tasks";
 import { listAutomationHealth, type AutomationHealthItemRead, type AutomationHealthStatus } from "@/services/api/automation-health";
 import { badge, btn, card, focusRing, tone } from "@/lib/ui";
-import { HEALTH_VISUAL, getHealthVisual } from "@/lib/health-visual";
+import { HEALTH_VISUAL, getHealthVisual, healthItemLabel } from "@/lib/health-visual";
 import { cn } from "@/lib/utils";
 
 type ActiveFilter = "active" | "inactive" | "all";
@@ -580,7 +580,7 @@ export function AutomationHealthPage({
           <HealthCardShell
             key={item.automation_id}
             status={item.health_status}
-            statusLabel={getHealthVisual(item.health_status).label}
+            statusLabel={healthItemLabel(item)}
             title={getAutomationTitle(item)}
             subtitle={item.bot_name || EMPTY}
             timeChip={getTimeChipInfo(item)}
@@ -928,7 +928,7 @@ function DetailModal({ item, onClose, onRunNow }: { item: AutomationHealthItemRe
               <div className="flex flex-wrap items-center gap-2">
                 <span className={cn(badge, visual.badgeClass)}>
                   <Icon className={cn("h-3.5 w-3.5", visual.iconClass, item.health_status === "running" && "animate-spin")} />
-                  {visual.label}
+                  {healthItemLabel(item)}
                 </span>
                 {inactiveReason ? <span className={cn(badge, tone.neutral)}>{inactiveReason}</span> : null}
                 {timeChip ? (
@@ -998,7 +998,7 @@ function DetailModal({ item, onClose, onRunNow }: { item: AutomationHealthItemRe
             <Fact
               icon={Activity}
               label="Situação"
-              value={visual.label}
+              value={healthItemLabel(item)}
               hint={
                 item.health_status === "scheduled"
                   ? "Aguardando o horário marcado; ainda não rodou"

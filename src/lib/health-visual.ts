@@ -52,9 +52,10 @@ export const HEALTH_VISUAL: Record<AutomationHealthStatus, HealthVisual> = {
     filterTextClass: "text-blue-700",
     bandClass: "from-blue-50 to-white border-blue-200",
   },
-  // warning = atrasado: não rodou quando devia — âmbar, diferente do vermelho de erro de execução
+  // warning = atenção: atrasada (não rodou quando devia), ainda sem execução ou teste que falhou — âmbar, diferente
+  // do vermelho de erro de execução. O texto de cada cartão vem de healthItemLabel().
   warning: {
-    label: "Atrasado",
+    label: "Atenção",
     icon: AlertTriangle,
     cardClass: "border-amber-200 bg-amber-50/60 hover:border-amber-300",
     badgeClass: tone.warning,
@@ -79,4 +80,21 @@ export const HEALTH_VISUAL: Record<AutomationHealthStatus, HealthVisual> = {
 
 export function getHealthVisual(status: string): HealthVisual {
   return HEALTH_VISUAL[status as AutomationHealthStatus] ?? HEALTH_VISUAL.warning;
+}
+
+type HealthLabelSource = {
+  health_status: string;
+  is_overdue?: boolean | null;
+  last_execution_at?: string | null;
+  last_task?: { is_test?: boolean | null; status?: string | null } | null;
+};
+
+/** Texto do cartão: "Atrasado" só quando existe atraso de verdade; senão diz o que está acontecendo. */
+export function healthItemLabel(item: HealthLabelSource): string {
+  if (item.health_status !== "warning") return getHealthVisual(item.health_status).label;
+  if (item.is_overdue) return "Atrasado";
+  if (item.last_task?.is_test) return "Teste com falha";
+  if (item.last_task?.status === "waiting" || item.last_task?.status === "ready") return "Esperando na fila";
+  if (!item.last_execution_at) return "Sem execução";
+  return getHealthVisual("warning").label;
 }
