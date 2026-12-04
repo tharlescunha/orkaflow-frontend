@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Link2, Pencil, Play, Server, Unlink, X } from "lucide-react";
 
 import { ActionsMenu } from "@/components/common/actions-menu";
+import { AutomationDiagnosisCard } from "@/components/common/automation-diagnosis-card";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { CredentialAlertStrip } from "@/components/common/credential-status";
 import { EmptyState } from "@/components/common/empty-state";
@@ -225,6 +226,8 @@ export function AutomationDetailPage() {
             <div className="space-y-6">
               <CredentialAlertStrip alerts={automation.credential_alerts} />
 
+              <AutomationDiagnosisCard automationId={automation.id} />
+
               <section className={card}>
                 <div className={cardHeader}>
                   <h2 className={cardTitle}>Resumo</h2>
@@ -248,7 +251,7 @@ export function AutomationDetailPage() {
                       linkedRunnersQuery.isLoading
                         ? "..."
                         : linkedRunners.length === 0
-                        ? "Nenhuma (roda em qualquer máquina livre)"
+                        ? "Nenhuma (sem máquina vinculada a automação não roda)"
                         : `${linkedRunners.length}`
                     }
                   />

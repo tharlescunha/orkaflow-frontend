@@ -132,6 +132,29 @@ export async function getAutomation(automationId: number) {
   return response.data;
 }
 
+export type DiagnosisLevel = "ok" | "info" | "warn" | "fail";
+
+export type AutomationDiagnosisCheck = {
+  key: string;
+  label: string;
+  status: DiagnosisLevel;
+  detail: string;
+};
+
+export type AutomationDiagnosis = {
+  automation_id: number;
+  automation_name: string;
+  generated_at: string;
+  verdict: { level: DiagnosisLevel; title: string; detail: string };
+  checks: AutomationDiagnosisCheck[];
+};
+
+/** "Por que não rodou?": só leitura, junta máquinas, credencial, agendamento, fila e a última execução. */
+export async function getAutomationDiagnosis(automationId: number) {
+  const response = await api.get<AutomationDiagnosis>(`/api/v1/automations/${automationId}/diagnosis`);
+  return response.data;
+}
+
 export async function createAutomation(payload: CreateAutomationPayload) {
   const response = await api.post<AutomationRead>("/api/v1/automations/", payload);
   return response.data;
