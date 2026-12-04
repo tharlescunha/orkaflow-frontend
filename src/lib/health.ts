@@ -1,7 +1,7 @@
 export const HEARTBEAT_STALE_MINUTES = 3;
 export const STUCK_TASK_MINUTES = 10;
 /** Print da máquina sem mudar por tanto tempo: a tela (e o robô) provavelmente travou. */
-export const SCREEN_FROZEN_MINUTES = 10;
+export const SCREEN_FROZEN_MINUTES = 15;
 
 /** Datas da API sao UTC; strings sem fuso sao tratadas como UTC. */
 export function parseApiDate(value?: string | null): Date | null {
