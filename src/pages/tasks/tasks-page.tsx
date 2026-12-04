@@ -6,6 +6,7 @@ import { Eye, ListChecks, OctagonX, Plus, RotateCcw, ShieldCheck, SquareX } from
 import { ActionsMenu, type ActionItem } from "@/components/common/actions-menu";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/empty-state";
+import { ExportCsvButton } from "@/components/common/export-csv-button";
 import { ActiveFilterChips, FilterBar, Pagination, SearchInput } from "@/components/common/filter-bar";
 import { PageHeader } from "@/components/common/page-header";
 import { QueryError } from "@/components/common/query-error";
@@ -15,7 +16,7 @@ import { TableSkeleton } from "@/components/common/skeleton";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TaskStuckBadge } from "@/components/common/task-stuck-badge";
 import { getApiErrorMessage, withApiDetail } from "@/lib/api-error";
-import { EMPTY, formatDuration, formatTimeSmart } from "@/lib/format";
+import { EMPTY, formatDateTime, formatDuration, formatTimeSmart } from "@/lib/format";
 import { rerunPayload } from "@/lib/run-task";
 import { badge, btn, card, table, tone } from "@/lib/ui";
 import { cn } from "@/lib/utils";
@@ -31,6 +32,38 @@ import {
   type TaskStatus,
 } from "@/services/api/tasks";
 import { toast } from "@/store/toast-store";
+
+const TASK_CSV_HEADER = [
+  "ID",
+  "Automação",
+  "Status",
+  "Máquina",
+  "Criada em",
+  "Iniciada em",
+  "Finalizada em",
+  "Duração (s)",
+  "Teste",
+  "Origem",
+  "Criada por",
+  "Mensagem final",
+];
+
+function taskCsvRow(task: TaskListItem) {
+  return [
+    task.id,
+    task.automation_name ?? "",
+    task.status,
+    task.runner_name ?? "",
+    formatDateTime(task.created_at),
+    formatDateTime(task.started_at),
+    formatDateTime(task.finished_at),
+    task.execution_duration_seconds ?? "",
+    Boolean(task.is_test),
+    task.execution_mode,
+    task.created_by_name ?? "",
+    (task.final_message ?? "").split("\n")[0].slice(0, 500),
+  ];
+}
 
 const PAGE_SIZE = 10;
 const REFRESH_INTERVAL_MS = 10_000;
@@ -437,6 +470,12 @@ export function TasksPage() {
               isFetching={tasksQuery.isFetching}
               onRefresh={handleRefresh}
               intervalMs={REFRESH_INTERVAL_MS}
+            />
+            <ExportCsvButton
+              filePrefix="tasks"
+              header={TASK_CSV_HEADER}
+              getRows={() => filteredItems.map(taskCsvRow)}
+              disabled={filteredItems.length === 0}
             />
             {newTaskButton}
           </>

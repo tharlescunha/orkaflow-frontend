@@ -5,13 +5,14 @@ import { AlertTriangle, Eye, ListChecks } from "lucide-react";
 
 import { ActionsMenu } from "@/components/common/actions-menu";
 import { EmptyState } from "@/components/common/empty-state";
+import { ExportCsvButton } from "@/components/common/export-csv-button";
 import { ActiveFilterChips, FilterBar, Pagination, SearchInput } from "@/components/common/filter-bar";
 import { PageHeader } from "@/components/common/page-header";
 import { QueryError } from "@/components/common/query-error";
 import { RefreshIndicator } from "@/components/common/refresh-indicator";
 import { SearchableSelect } from "@/components/common/searchable-select";
 import { TableSkeleton } from "@/components/common/skeleton";
-import { EMPTY, formatDuration, formatTimeSmart } from "@/lib/format";
+import { EMPTY, formatDateTime, formatDuration, formatTimeSmart } from "@/lib/format";
 import { badge, btn, card, input, select, table, tone } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 import { listAutomations } from "@/services/api/automations";
@@ -19,6 +20,22 @@ import { listTaskErrors, type TaskErrorRichListItem } from "@/services/api/task-
 
 const PAGE_SIZE = 10;
 const REFRESH_INTERVAL_MS = 10_000;
+
+const ERROR_CSV_HEADER = ["ID", "Task", "Automação", "Bot", "Máquina", "Tipo", "Categoria", "Mensagem", "Criado em"];
+
+function errorCsvRow(item: TaskErrorRichListItem) {
+  return [
+    item.id,
+    item.task_id,
+    item.automation_label || item.automation_name || "",
+    item.bot_name ?? "",
+    item.runner_label || item.runner_name || "",
+    item.error_type,
+    item.error_category ?? "",
+    (item.message ?? "").split("\n")[0].slice(0, 500),
+    formatDateTime(item.created_at),
+  ];
+}
 
 type AutomationLike = {
   id: number;
@@ -231,12 +248,21 @@ export function TaskErrorsPage() {
         title="Erros"
         description="Exceções registradas pelos robôs, mais recentes primeiro. Clique na linha para ver o stacktrace."
         actions={
-          <RefreshIndicator
-            updatedAt={errorsQuery.dataUpdatedAt}
-            isFetching={errorsQuery.isFetching}
-            onRefresh={() => errorsQuery.refetch()}
-            intervalMs={REFRESH_INTERVAL_MS}
-          />
+          <>
+            <RefreshIndicator
+              updatedAt={errorsQuery.dataUpdatedAt}
+              isFetching={errorsQuery.isFetching}
+              onRefresh={() => errorsQuery.refetch()}
+              intervalMs={REFRESH_INTERVAL_MS}
+            />
+            <ExportCsvButton
+              filePrefix="erros"
+              header={ERROR_CSV_HEADER}
+              getRows={() => items.map(errorCsvRow)}
+              disabled={items.length === 0}
+              title="Baixa os erros desta página da lista (respeita os filtros) em CSV, para abrir no Excel"
+            />
+          </>
         }
       />
 
