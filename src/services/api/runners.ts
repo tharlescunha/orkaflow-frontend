@@ -41,6 +41,8 @@ export type RunnerRead = {
   has_running_task?: boolean;
   last_screenshot_at?: string | null;
   has_screenshot?: boolean;
+  /** Segundos com o print da máquina igual (tela congelada); null/ausente = sem print recente. */
+  screen_frozen_seconds?: number | null;
   deleted_at?: string | null;
 };
 

@@ -1,5 +1,7 @@
 export const HEARTBEAT_STALE_MINUTES = 3;
 export const STUCK_TASK_MINUTES = 10;
+/** Print da máquina sem mudar por tanto tempo: a tela (e o robô) provavelmente travou. */
+export const SCREEN_FROZEN_MINUTES = 10;
 
 /** Datas da API sao UTC; strings sem fuso sao tratadas como UTC. */
 export function parseApiDate(value?: string | null): Date | null {
@@ -31,6 +33,8 @@ type RunnerLike = {
   enabled: boolean;
   last_heartbeat?: string | null;
   config?: { maintenance_mode?: boolean | null } | null;
+  /** Segundos com o print igual; vem da API (null/ausente = sem print recente). */
+  screen_frozen_seconds?: number | null;
 };
 
 export type RunnerHealth = {
@@ -42,6 +46,10 @@ export type RunnerHealth = {
   /** status online/busy mas heartbeat velho */
   noSignal: boolean;
   heartbeatMinutes: number | null;
+  /** minutos com o print da tela igual, ou null sem print recente */
+  screenFrozenMinutes: number | null;
+  /** tela parada há SCREEN_FROZEN_MINUTES ou mais, mesmo com sinal de vida (máquina possivelmente travada) */
+  screenFrozen: boolean;
   /** true se o runner nao esta apto a receber trabalho agora */
   unavailable: boolean;
 };
@@ -56,6 +64,11 @@ export function getRunnerHealth(runner: RunnerLike, now = Date.now()): RunnerHea
   const offline = status === "offline";
   const claimsOnline = status === "online" || status === "busy";
   const noSignal = claimsOnline && staleHeartbeat;
+  const screenFrozenMinutes =
+    typeof runner.screen_frozen_seconds === "number" ? Math.floor(runner.screen_frozen_seconds / 60) : null;
+  // Só vale para máquina que se diz online: desligada, em manutenção ou desabilitada a tela parada é esperada.
+  const screenFrozen =
+    claimsOnline && !maintenance && !disabled && screenFrozenMinutes !== null && screenFrozenMinutes >= SCREEN_FROZEN_MINUTES;
 
   return {
     disabled,
@@ -64,6 +77,8 @@ export function getRunnerHealth(runner: RunnerLike, now = Date.now()): RunnerHea
     staleHeartbeat,
     noSignal,
     heartbeatMinutes,
+    screenFrozenMinutes,
+    screenFrozen,
     unavailable: disabled || maintenance || offline || noSignal,
   };
 }
@@ -74,6 +89,9 @@ export function describeRunnerProblem(health: RunnerHealth): string | null {
   if (health.offline) return "runner offline";
   if (health.noSignal) {
     return `runner sem sinal (heartbeat há ${formatMinutes(health.heartbeatMinutes)})`;
+  }
+  if (health.screenFrozen) {
+    return `tela parada há ${formatMinutes(health.screenFrozenMinutes)} (a máquina pode estar travada)`;
   }
   return null;
 }
