@@ -58,8 +58,17 @@ function getRunnerDisplayName(runner: RunnerRead) {
   return runner.name?.replace(/^Automacao_/i, "") || `Runner ${runner.id}`;
 }
 
+function isRunnerOffline(runner: RunnerRead) {
+  return (runner.status || "").toLowerCase() === "offline";
+}
+
+// Máquina offline não mostra o último print: a imagem velha dá a impressão de que ela está funcionando.
 function canShowScreenshot(runner: RunnerRead) {
-  return Boolean(runner.has_screenshot);
+  return Boolean(runner.has_screenshot) && !isRunnerOffline(runner);
+}
+
+function screenshotEmptyText(runner: RunnerRead) {
+  return isRunnerOffline(runner) ? "Máquina offline, sem imagem" : "Imagem indisponível";
 }
 
 export function RunnersPage() {
@@ -312,7 +321,7 @@ function RunnerCard({
           {showScreenshot ? (
             <RunnerScreenshotImage runner={runner} displayName={displayName} className="h-full w-full object-cover" />
           ) : (
-            <ScreenshotEmptyState />
+            <ScreenshotEmptyState text={screenshotEmptyText(runner)} />
           )}
         </div>
 
@@ -466,11 +475,11 @@ function RunnerScreenshotImage({
   );
 }
 
-function ScreenshotEmptyState() {
+function ScreenshotEmptyState({ text = "Imagem indisponível" }: { text?: string }) {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center text-slate-400">
       <Link2Off className="h-12 w-12" strokeWidth={1.7} />
-      <span className="mt-2 text-xs font-medium">Imagem indisponível</span>
+      <span className="mt-2 text-xs font-medium">{text}</span>
     </div>
   );
 }
@@ -531,7 +540,7 @@ function ScreenshotPreviewModal({ runner, onClose }: { runner: RunnerRead | null
             ) : (
               <div className="flex min-h-[360px] w-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-400">
                 <Link2Off className="h-20 w-20" strokeWidth={1.5} />
-                <span className="mt-4 text-sm font-medium">Imagem indisponível</span>
+                <span className="mt-4 text-sm font-medium">{screenshotEmptyText(runner)}</span>
               </div>
             )}
           </div>
