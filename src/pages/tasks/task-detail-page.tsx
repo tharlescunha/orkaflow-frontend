@@ -30,11 +30,13 @@ import {
   cancelTask,
   createTask,
   downloadTaskAttachment,
+  downloadTaskReport,
   forceStopTask,
   getTask,
   listTaskAttachments,
   listTaskItems,
   listTaskLogs,
+  listTaskSteps,
   requestStopTask,
   type TaskChildRead,
   type TaskLogItem,
@@ -465,6 +467,36 @@ export function TaskDetailPage() {
   const [itemFilter, setItemFilter] = useState<"all" | "success" | "business_error" | "system_error">("all");
   const visibleItems = (itemsData?.items ?? []).filter((item) => itemFilter === "all" || item.status === itemFilter);
 
+  // Passos que o robô informou (maestro.step), com a duração de cada um. Task sem passos: a seção não aparece.
+  const stepsQuery = useQuery({
+    queryKey: ["task-steps", taskId],
+    queryFn: () => listTaskSteps(taskId),
+    enabled: Number.isFinite(taskId) && taskId > 0,
+    refetchInterval: isLive ? DETAIL_REFRESH_MS : false,
+    refetchIntervalInBackground: false,
+    retry: false,
+  });
+  const stepsData = stepsQuery.data;
+  const [exportingReport, setExportingReport] = useState(false);
+
+  async function handleExportReport() {
+    setExportingReport(true);
+    try {
+      const url = await downloadTaskReport(taskId);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `task_${taskId}.xlsx`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (error) {
+      toast.error(withApiDetail("Não foi possível gerar o relatório.", error));
+    } finally {
+      setExportingReport(false);
+    }
+  }
+
   async function handleDownloadAttachment(attachmentId: number, filename: string) {
     try {
       const url = await downloadTaskAttachment(taskId, attachmentId);
@@ -670,6 +702,11 @@ export function TaskDetailPage() {
                   Rodar de novo
                 </button>
               ) : null}
+
+              <button type="button" disabled={exportingReport || !task} onClick={() => void handleExportReport()} className={btn.secondary}>
+                <Download className="h-4 w-4" />
+                {exportingReport ? "Gerando..." : "Exportar Excel"}
+              </button>
 
               <RefreshIndicator
                 updatedAt={taskQuery.dataUpdatedAt}
@@ -890,6 +927,35 @@ export function TaskDetailPage() {
                           className="max-h-[480px] w-auto max-w-full rounded-lg border border-slate-200 shadow-sm"
                         />
                       </a>
+                    </Section>
+                  ) : null}
+
+                  {stepsData && stepsData.steps.length > 0 ? (
+                    <Section title="Passos da execução" icon={<ListChecks className="h-4 w-4 text-slate-500" />}>
+                      <ol className="divide-y divide-slate-100">
+                        {stepsData.steps.map((step, index) => {
+                          const maxSeconds = Math.max(...stepsData.steps.map((s) => s.duration_seconds ?? 0), 1);
+                          const width = Math.round(((step.duration_seconds ?? 0) / maxSeconds) * 100);
+                          return (
+                            <li key={`${step.number}-${index}`} className="grid grid-cols-[3.5rem_1fr_5rem] items-center gap-x-3 py-2 text-sm">
+                              <span className="font-mono text-xs text-slate-500">
+                                {step.number}
+                                {step.total ? `/${step.total}` : ""}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="truncate text-slate-800" title={step.text || undefined}>
+                                  {step.text || "(sem descrição)"}
+                                </div>
+                                <div className="mt-1 h-1.5 rounded-full bg-slate-100">
+                                  <div className="h-1.5 rounded-full bg-blue-500" style={{ width: `${width}%` }} />
+                                </div>
+                              </div>
+                              <span className="text-right text-xs font-medium text-slate-700">{formatDuration(step.duration_seconds)}</span>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                      <p className="mt-2 text-xs text-slate-500">{stepsData.note}</p>
                     </Section>
                   ) : null}
 

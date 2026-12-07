@@ -351,6 +351,33 @@ export type TaskItemsResponse = {
   system_error: number;
 };
 
+export type TaskStepRead = {
+  number: number;
+  total?: number | null;
+  text: string;
+  started_at?: string | null;
+  ended_at?: string | null;
+  duration_seconds?: number | null;
+};
+
+export type TaskStepsResponse = {
+  task_id: number;
+  steps: TaskStepRead[];
+  total_seconds?: number | null;
+  note: string;
+};
+
+export async function listTaskSteps(taskId: number) {
+  const response = await api.get<TaskStepsResponse>(`/api/v1/tasks/${taskId}/steps`);
+  return response.data;
+}
+
+/** Baixa o relatório Excel da execução e devolve uma URL de blob para o navegador salvar. */
+export async function downloadTaskReport(taskId: number) {
+  const response = await api.get<Blob>(`/api/v1/tasks/${taskId}/report.xlsx`, { responseType: "blob" });
+  return URL.createObjectURL(response.data);
+}
+
 export async function listTaskItems(taskId: number, limit = 1000) {
   const response = await api.get<TaskItemsResponse>(`/api/v1/tasks/${taskId}/items`, { params: { limit } });
   return response.data;
