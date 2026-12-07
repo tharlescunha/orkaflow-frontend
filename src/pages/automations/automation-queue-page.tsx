@@ -133,13 +133,13 @@ export function AutomationQueuePage() {
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
+    if (fileRef.current) fileRef.current.value = ""; // permite escolher o mesmo arquivo de novo
     if (file.size > 5 * 1024 * 1024) {
       setFormError("Arquivo grande demais (máximo 5 MB). Divida em partes.");
       return;
     }
     setText(await file.text());
     setFormError(null);
-    if (fileRef.current) fileRef.current.value = "";
   }
 
   function renderActions(item: QueueItemRead) {
@@ -220,11 +220,11 @@ export function AutomationQueuePage() {
             className={textarea}
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder={'Uma referência por linha, ou CSV com cabeçalho (coluna "ref"), ou JSON: [{"ref": "PED-1", "payload": {"valor": 10}}]'}
+            placeholder={'Uma referência por linha (a linha inteira), ou CSV com a coluna "ref" no cabeçalho, ou JSON: [{"ref": "PED-1", "payload": {"valor": 10}}]'}
             spellCheck={false}
           />
           <p className={hint}>
-            CSV: a coluna <code>ref</code> (ou a primeira) identifica o item e as outras colunas viram os dados que o robô lê com{" "}
+            CSV: precisa ter a coluna <code>ref</code> no cabeçalho; ela identifica o item e as outras colunas viram os dados que o robô lê com{" "}
             <code>maestro.queue</code>. Referência igual a um item pendente ou em andamento é ignorada.
           </p>
           {formError ? <p className="text-xs font-medium text-red-600">{formError}</p> : null}

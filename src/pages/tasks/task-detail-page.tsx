@@ -477,6 +477,10 @@ export function TaskDetailPage() {
     retry: false,
   });
   const stepsData = stepsQuery.data;
+  const stepsMaxSeconds = useMemo(
+    () => (stepsData?.steps ?? []).reduce((max, s) => Math.max(max, s.duration_seconds ?? 0), 1),
+    [stepsData],
+  );
   const [exportingReport, setExportingReport] = useState(false);
 
   async function handleExportReport() {
@@ -934,8 +938,7 @@ export function TaskDetailPage() {
                     <Section title="Passos da execução" icon={<ListChecks className="h-4 w-4 text-slate-500" />}>
                       <ol className="divide-y divide-slate-100">
                         {stepsData.steps.map((step, index) => {
-                          const maxSeconds = Math.max(...stepsData.steps.map((s) => s.duration_seconds ?? 0), 1);
-                          const width = Math.round(((step.duration_seconds ?? 0) / maxSeconds) * 100);
+                          const width = Math.round(((step.duration_seconds ?? 0) / stepsMaxSeconds) * 100);
                           return (
                             <li key={`${step.number}-${index}`} className="grid grid-cols-[3.5rem_1fr_5rem] items-center gap-x-3 py-2 text-sm">
                               <span className="font-mono text-xs text-slate-500">
