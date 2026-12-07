@@ -17,6 +17,8 @@ export type EventTriggerConfig = {
   key?: string | null;
   value?: string | null;
   code?: number | null;
+  percent?: number | null;
+  direction?: "slower" | "faster" | "any" | null;
 };
 
 export type EventRule = {

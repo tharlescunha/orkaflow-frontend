@@ -50,6 +50,8 @@ type FormState = {
   trigger_key: string;
   trigger_value: string;
   trigger_code: string;
+  trigger_percent: string;
+  trigger_direction: "slower" | "faster" | "any";
   pre_steps: StepForm[];
   method: EventHttpMethod;
   url: string;
@@ -70,6 +72,8 @@ const emptyForm: FormState = {
   trigger_key: "",
   trigger_value: "",
   trigger_code: "",
+  trigger_percent: "50",
+  trigger_direction: "slower",
   pre_steps: [],
   method: "POST",
   url: "",
@@ -90,6 +94,8 @@ function ruleToForm(rule: EventRule): FormState {
     trigger_key: cfg.key ?? "",
     trigger_value: cfg.value ?? "",
     trigger_code: cfg.code != null ? String(cfg.code) : "",
+    trigger_percent: cfg.percent != null ? String(cfg.percent) : "50",
+    trigger_direction: cfg.direction ?? "slower",
     pre_steps: stepsFromApi(rule.pre_steps),
     method: rule.method ?? "POST",
     url: rule.url ?? "",
@@ -121,6 +127,11 @@ function validate(f: FormState): FormErrors {
     if (f.trigger_code.trim() === "" || !Number.isInteger(code)) next.trigger_code = "Informe o código de saída (inteiro).";
   }
 
+  if (f.trigger_type === "duration_anomaly") {
+    const pct = Number(f.trigger_percent);
+    if (!Number.isInteger(pct) || pct < 10 || pct > 1000) next.trigger_percent = "Informe a variação em % (inteiro de 10 a 1000).";
+  }
+
   const stepsError = validateSteps(f.pre_steps);
   if (stepsError) next.pre_steps = stepsError;
 
@@ -141,6 +152,9 @@ function toPayload(f: FormState): EventRulePayload {
     trigger_config.value = f.trigger_value.trim() || null;
   } else if (f.trigger_type === "exit_code") {
     trigger_config.code = Number(f.trigger_code);
+  } else if (f.trigger_type === "duration_anomaly") {
+    trigger_config.percent = Number(f.trigger_percent);
+    trigger_config.direction = f.trigger_direction;
   }
   return {
     name: f.name.trim(),
@@ -538,6 +552,46 @@ function EventForm({ initial, ruleId, title }: EventFormProps) {
                   />
                   <p className={hint}>Dispara quando o processo do robô termina com este código.</p>
                   {errors.trigger_code && <p className={fieldError}>{errors.trigger_code}</p>}
+                </div>
+              )}
+
+              {form.trigger_type === "duration_anomaly" && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="ev-trigger-direction" className={labelClass}>
+                      Quando a execução for
+                    </label>
+                    <select
+                      id="ev-trigger-direction"
+                      className={input}
+                      value={form.trigger_direction}
+                      onChange={(e) => setField("trigger_direction", e.target.value as "slower" | "faster" | "any")}
+                    >
+                      <option value="slower">Mais lenta que a média</option>
+                      <option value="faster">Mais rápida que a média</option>
+                      <option value="any">Diferente da média (mais lenta ou mais rápida)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="ev-trigger-percent" className={labelClass}>
+                      Variação mínima (%)
+                    </label>
+                    <input
+                      id="ev-trigger-percent"
+                      className={input}
+                      type="number"
+                      step={1}
+                      min={10}
+                      value={form.trigger_percent}
+                      onChange={(e) => setField("trigger_percent", e.target.value)}
+                      placeholder="ex.: 50"
+                    />
+                    {errors.trigger_percent && <p className={fieldError}>{errors.trigger_percent}</p>}
+                  </div>
+                  <p className={cn(hint, "sm:col-span-2")}>
+                    Compara com a média das últimas 10 execuções com sucesso da mesma automação (precisa de pelo menos 5). Só avisa
+                    quando a task termina com sucesso.
+                  </p>
                 </div>
               )}
             </div>

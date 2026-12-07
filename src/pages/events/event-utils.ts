@@ -14,6 +14,10 @@ export function describeTriggerConfig(rule: Pick<EventRule, "trigger_type" | "tr
     return cfg.value ? `retorno.${cfg.key} = ${cfg.value}` : `retorno.${cfg.key} existe`;
   }
   if (rule.trigger_type === "exit_code" && cfg.code != null) return `código ${cfg.code}`;
+  if (rule.trigger_type === "duration_anomaly") {
+    const sense = cfg.direction === "faster" ? "mais rápida" : cfg.direction === "any" ? "diferente" : "mais lenta";
+    return `${sense} que a média em ${cfg.percent ?? 50}% ou mais`;
+  }
   return null;
 }
 
