@@ -124,3 +124,28 @@ export async function revealCredentialItemSecret(
 
   return response.data;
 }
+
+export type CredentialExpiration = {
+  credential_id: number;
+  credential_label: string | null;
+  expires_on: string;
+  warn_days: number;
+  days_left: number;
+  status: "ok" | "vence_em_breve" | "vencida";
+};
+
+/** F2: vencimento cadastrado da senha das credenciais. */
+export async function listCredentialExpirations() {
+  const response = await api.get<CredentialExpiration[]>("/api/v1/credentials/expirations");
+  return response.data;
+}
+
+export async function setCredentialExpiration(credentialId: number, payload: { expires_on: string; warn_days: number }) {
+  const response = await api.put<CredentialExpiration>(`/api/v1/credentials/${credentialId}/expiration`, payload);
+  return response.data;
+}
+
+export async function clearCredentialExpiration(credentialId: number) {
+  const response = await api.delete(`/api/v1/credentials/${credentialId}/expiration`);
+  return response.data;
+}

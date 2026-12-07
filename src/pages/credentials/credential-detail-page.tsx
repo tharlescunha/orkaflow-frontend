@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { getCredential } from "@/services/api/credentials";
 import { listRepositories } from "@/services/api/repositories";
 
+import { CredentialExpirationCard } from "./credential-expiration-card";
 import { useUnblockCredential } from "./use-unblock-credential";
 
 export function CredentialDetailPage() {
@@ -117,6 +118,7 @@ export function CredentialDetailPage() {
             />
           ) : credential ? (
             <>
+              <CredentialExpirationCard credentialId={credentialId} />
               {isCredentialInvalid(credential.status) && (
                 <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
                   <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
