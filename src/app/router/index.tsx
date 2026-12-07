@@ -36,6 +36,7 @@ import { RepositoryFormPage } from "../../pages/repositories/repository-form-pag
 import { AutomationsPage } from "../../pages/automations/automations-page";
 import { AutomationDetailPage } from "../../pages/automations/automation-detail-page";
 import { AutomationFormPage } from "../../pages/automations/automation-form-page";
+import { AutomationQueuePage } from "../../pages/automations/automation-queue-page";
 import { AutomationHealthPage } from "../../pages/health/automation-health-page";
 
 import { SchedulesPage } from "../../pages/schedules/schedules-page";
@@ -141,6 +142,7 @@ export const router = createBrowserRouter([
       { path: "automations/new", element: <AutomationFormPage /> },
       { path: "automations/:automationId", element: <AutomationDetailPage /> },
       { path: "automations/:automationId/edit", element: <AutomationFormPage /> },
+      { path: "automations/:automationId/queue", element: <AutomationQueuePage /> },
 
       { path: "schedules", element: <SchedulesPage /> },
       { path: "schedules/new", element: <ScheduleFormPage /> },
