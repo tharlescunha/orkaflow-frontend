@@ -5,6 +5,7 @@ import { AlertTriangle, Eye, ListChecks } from "lucide-react";
 
 import { ActionsMenu } from "@/components/common/actions-menu";
 import { EmptyState } from "@/components/common/empty-state";
+import { GroupedErrorsCard, ProtectionsCard } from "@/components/common/ops-cards";
 import { ExportCsvButton } from "@/components/common/export-csv-button";
 import { ActiveFilterChips, FilterBar, Pagination, SearchInput } from "@/components/common/filter-bar";
 import { PageHeader } from "@/components/common/page-header";
@@ -265,6 +266,9 @@ export function TaskErrorsPage() {
           </>
         }
       />
+
+      <ProtectionsCard />
+      <GroupedErrorsCard />
 
       <FilterBar hasActiveFilters={hasActiveFilters} onClear={clearFilters}>
         <SearchInput value={search} onChange={changeSearch} placeholder="Buscar na mensagem, stacktrace, bot ou runner" />

@@ -11,6 +11,8 @@ export type ApiToken = {
   expires_at?: string | null;
   last_used_at?: string | null;
   revoked_at?: string | null;
+  // full = acesso completo (como sempre foi); operate = sem administração nem segredos; read = só consulta.
+  scope?: "full" | "operate" | "read";
 };
 
 // O valor completo do token só vem na resposta da criação.
@@ -19,6 +21,7 @@ export type ApiTokenCreated = ApiToken & { token: string };
 export type ApiTokenCreatePayload = {
   name: string;
   expires_in_days: number | null;
+  scope?: "full" | "operate" | "read";
 };
 
 export type McpTool = {

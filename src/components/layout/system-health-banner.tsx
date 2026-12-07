@@ -29,7 +29,7 @@ function runnerLabel(runner: { name: string; label?: string | null }) {
 }
 
 export function SystemHealthBanner() {
-  const { failedTasks, problemRunners, problemDatabases, stuckTasks, total } = useSystemHealth();
+  const { failedTasks, problemRunners, problemDatabases, stuckTasks, opsProblems, total } = useSystemHealth();
   const [expanded, setExpanded] = useState(false);
   const [dismissed, setDismissed] = useState<Set<string>>(readDismissed);
 
@@ -39,8 +39,9 @@ export function SystemHealthBanner() {
       ...problemRunners.map(({ runner, reason }) => `runner:${runner.id}:${reason}`),
       ...problemDatabases.map((db) => `banco:${db.server}/${db.name}:${db.reasons.join("|")}`),
       ...stuckTasks.map(({ task }) => `parada:${task.id}`),
+      ...opsProblems.map((problem) => problem.key),
     ],
-    [failedTasks, problemRunners, problemDatabases, stuckTasks],
+    [failedTasks, problemRunners, problemDatabases, stuckTasks, opsProblems],
   );
 
   const hasNew = currentKeys.some((key) => !dismissed.has(key));
@@ -77,6 +78,12 @@ export function SystemHealthBanner() {
             {problemDatabases.length} banco{problemDatabases.length > 1 ? "s" : ""} com problema
           </Link>
         )}
+        {opsProblems.map((problem) => (
+          <Link key={problem.key} to={problem.to} className={`inline-flex items-center gap-1.5 font-semibold ${linkClass}`}>
+            <ServerOff className="h-4 w-4 shrink-0" />
+            {problem.label}
+          </Link>
+        ))}
         {stuckTasks.length > 0 && (
           <Link to="/tasks" className={`inline-flex items-center gap-1.5 font-semibold ${linkClass}`}>
             <Clock className="h-4 w-4 shrink-0" />

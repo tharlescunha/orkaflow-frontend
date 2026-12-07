@@ -23,6 +23,14 @@ const EXPIRY_OPTIONS = [
   { label: "Sem expiração", value: "" },
 ];
 
+const SCOPE_OPTIONS = [
+  { label: "Completo (como o usuário)", value: "full" },
+  { label: "Operar (sem administração nem segredos)", value: "operate" },
+  { label: "Somente consulta", value: "read" },
+] as const;
+
+const SCOPE_LABEL: Record<string, string> = { full: "Completo", operate: "Operar", read: "Consulta" };
+
 const STATUS_STYLE: Record<ApiToken["status"], string> = {
   ativo: tone.success,
   revogado: tone.neutral,
@@ -50,6 +58,7 @@ export function ApiTokensCard({ userId, userName, onCreated, hideGuideLink }: Ap
   const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState("");
   const [expiry, setExpiry] = useState("365");
+  const [scope, setScope] = useState<"full" | "operate" | "read">("full");
   const [created, setCreated] = useState<ApiTokenCreated | null>(null);
   const [revoking, setRevoking] = useState<ApiToken | null>(null);
   const [showInactive, setShowInactive] = useState(false);
@@ -58,7 +67,7 @@ export function ApiTokensCard({ userId, userName, onCreated, hideGuideLink }: Ap
 
   const createMutation = useMutation({
     mutationFn: () =>
-      createApiToken({ name: name.trim(), expires_in_days: expiry ? Number(expiry) : null }, userId),
+      createApiToken({ name: name.trim(), expires_in_days: expiry ? Number(expiry) : null, scope }, userId),
     onSuccess: async (token) => {
       setCreated(token);
       onCreated?.(token.token);
@@ -158,7 +167,7 @@ export function ApiTokensCard({ userId, userName, onCreated, hideGuideLink }: Ap
         )}
 
         {formOpen && (
-          <form onSubmit={handleSubmit} className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-4 md:grid-cols-[1fr_180px_auto] md:items-end">
+          <form onSubmit={handleSubmit} className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50/60 p-4 md:grid-cols-[1fr_180px_240px_auto] md:items-end">
             <label className="block">
               <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Nome</span>
               <input
@@ -179,6 +188,16 @@ export function ApiTokensCard({ userId, userName, onCreated, hideGuideLink }: Ap
               >
                 {EXPIRY_OPTIONS.map((option) => (
                   <option key={option.label} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Alcance</span>
+              <select value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} className={select}>
+                {SCOPE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
                 ))}
@@ -237,6 +256,9 @@ export function ApiTokensCard({ userId, userName, onCreated, hideGuideLink }: Ap
                       <span className={`${badge} ${STATUS_STYLE[token.status]}`}>
                         {token.status}
                       </span>
+                      {token.scope && token.scope !== "full" && (
+                        <span className={`${badge} ${tone.info} ml-1`}>{SCOPE_LABEL[token.scope] ?? token.scope}</span>
+                      )}
                     </td>
                     <td className="whitespace-nowrap py-2 pr-3 text-slate-600">{formatDateTime(token.created_at)}</td>
                     <td className="whitespace-nowrap py-2 pr-3 text-slate-600">

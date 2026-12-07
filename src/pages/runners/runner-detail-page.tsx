@@ -7,6 +7,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Toolti
 import { getRunnerHealth } from "@/lib/health";
 import { RunnerBadges, RunnerHeartbeatText } from "@/components/common/runner-badges";
 import { PageHeader } from "@/components/common/page-header";
+import { RunnerHealthCard } from "@/components/common/runner-health-card";
 import { QueryError } from "@/components/common/query-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { RefreshIndicator } from "@/components/common/refresh-indicator";
@@ -263,6 +264,7 @@ export function RunnerDetailPage() {
 
       {!isLoading && !isError && runner && overview ? (
         <>
+          <RunnerHealthCard runnerId={runner.id} />
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
             <MetricCard icon={Timer} label="Tasks em execução" value={String(overview.summary.running_tasks_count ?? 0)} />
             <MetricCard icon={Server} label="Tasks em espera" value={String(overview.summary.waiting_tasks_count ?? 0)} />
