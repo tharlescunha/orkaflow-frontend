@@ -12,6 +12,7 @@ import {
   Download,
   FileCode2,
   FileText,
+  ListChecks,
   Paperclip,
   HardDrive,
   ListFilter,
@@ -32,6 +33,7 @@ import {
   forceStopTask,
   getTask,
   listTaskAttachments,
+  listTaskItems,
   listTaskLogs,
   requestStopTask,
   type TaskChildRead,
@@ -449,6 +451,19 @@ export function TaskDetailPage() {
     refetchIntervalInBackground: false,
   });
   const attachments = attachmentsQuery.data?.items ?? [];
+
+  // Itens que o robô reportou (maestro.item). Backend antigo ou task sem itens: a seção simplesmente não aparece.
+  const itemsQuery = useQuery({
+    queryKey: ["task-items", taskId],
+    queryFn: () => listTaskItems(taskId),
+    enabled: Number.isFinite(taskId) && taskId > 0,
+    refetchInterval: isLive ? DETAIL_REFRESH_MS : false,
+    refetchIntervalInBackground: false,
+    retry: false,
+  });
+  const itemsData = itemsQuery.data;
+  const [itemFilter, setItemFilter] = useState<"all" | "success" | "business_error" | "system_error">("all");
+  const visibleItems = (itemsData?.items ?? []).filter((item) => itemFilter === "all" || item.status === itemFilter);
 
   async function handleDownloadAttachment(attachmentId: number, filename: string) {
     try {
@@ -875,6 +890,61 @@ export function TaskDetailPage() {
                           className="max-h-[480px] w-auto max-w-full rounded-lg border border-slate-200 shadow-sm"
                         />
                       </a>
+                    </Section>
+                  ) : null}
+
+                  {itemsData && itemsData.total > 0 ? (
+                    <Section title="Itens processados" icon={<ListChecks className="h-4 w-4 text-slate-500" />}>
+                      <div className="mb-3 flex flex-wrap gap-2 text-xs">
+                        {(
+                          [
+                            ["all", `Todos (${itemsData.total})`],
+                            ["success", `Sucesso (${itemsData.success})`],
+                            ["business_error", `Erro de negócio (${itemsData.business_error})`],
+                            ["system_error", `Erro de aplicação (${itemsData.system_error})`],
+                          ] as const
+                        ).map(([key, label]) => (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => setItemFilter(key)}
+                            className={cn(
+                              "rounded-full border px-3 py-1 font-medium",
+                              itemFilter === key
+                                ? "border-slate-900 bg-slate-900 text-white"
+                                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                            )}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                      {itemsData.business_error > 0 ? (
+                        <p className="mb-2 text-xs text-slate-500">Erro de negócio: a área resolve. Erro de aplicação: chamar o técnico.</p>
+                      ) : null}
+                      <ul className="max-h-96 divide-y divide-slate-100 overflow-auto">
+                        {visibleItems.map((item) => (
+                          <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+                            <span
+                              className={cn(
+                                "rounded-full px-2 py-0.5 text-xs font-medium",
+                                item.status === "success"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : item.status === "business_error"
+                                    ? "bg-amber-50 text-amber-700"
+                                    : "bg-red-50 text-red-700",
+                              )}
+                            >
+                              {item.status === "success" ? "Sucesso" : item.status === "business_error" ? "Negócio" : "Aplicação"}
+                            </span>
+                            <span className="font-mono text-slate-800">{item.ref}</span>
+                            {item.message ? <span className="text-xs text-slate-600">{item.message}</span> : null}
+                          </li>
+                        ))}
+                      </ul>
+                      {itemsData.total > itemsData.items.length ? (
+                        <p className="mt-2 text-xs text-slate-500">Mostrando os primeiros {itemsData.items.length} de {itemsData.total}.</p>
+                      ) : null}
                     </Section>
                   ) : null}
 

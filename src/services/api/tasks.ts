@@ -332,6 +332,30 @@ export async function listTaskAttachments(taskId: number) {
   return response.data;
 }
 
+/** Item reportado pelo robô (maestro.item): resultado de cada pedido/nota/linha processada. */
+export type TaskItemStatus = "success" | "business_error" | "system_error";
+
+export type TaskItemRead = {
+  id: number;
+  ref: string;
+  status: TaskItemStatus | string;
+  message?: string | null;
+  created_at: string;
+};
+
+export type TaskItemsResponse = {
+  items: TaskItemRead[];
+  total: number;
+  success: number;
+  business_error: number;
+  system_error: number;
+};
+
+export async function listTaskItems(taskId: number, limit = 1000) {
+  const response = await api.get<TaskItemsResponse>(`/api/v1/tasks/${taskId}/items`, { params: { limit } });
+  return response.data;
+}
+
 /** Baixa o anexo com o token da sessão e devolve uma URL de blob para o navegador salvar. */
 export async function downloadTaskAttachment(taskId: number, attachmentId: number) {
   const response = await api.get<Blob>(`/api/v1/tasks/${taskId}/attachments/${attachmentId}/download`, {
