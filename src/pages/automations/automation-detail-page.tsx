@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
-import { Link2, ListOrdered, Pencil, Play, Server, Unlink, X } from "lucide-react";
+import { Inbox, Link2, ListOrdered, Pencil, Play, Server, Unlink, X } from "lucide-react";
 
 import { ActionsMenu } from "@/components/common/actions-menu";
 import { AutomationDiagnosisCard } from "@/components/common/automation-diagnosis-card";
@@ -197,6 +197,14 @@ export function AutomationDetailPage() {
               >
                 <ListOrdered className="h-4 w-4" />
                 Fila de entrada
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(`/automations/${automationId}/triggers`)}
+                className={btn.secondary}
+              >
+                <Inbox className="h-4 w-4" />
+                Gatilhos de entrada
               </button>
               <button
                 type="button"
