@@ -36,6 +36,9 @@ import { VariableChips } from "@/pages/notifications/variable-chips";
 import { SCOPE_LABEL, runToTestResult } from "./event-utils";
 
 const METHODS: EventHttpMethod[] = ["POST", "PUT", "PATCH", "GET"];
+// Gatilhos que o backend só aceita no escopo "qualquer" (máquina e alertas do sistema).
+const ALL_SCOPE_ONLY_TRIGGERS = new Set(["runner_offline", "screen_frozen", "task_queue_wait", "schedule_overdue", "credential_expiring"]);
+
 const SCOPES: EventScopeType[] = ["automation", "bot", "all"];
 const NAME_MAX = 120;
 
@@ -419,17 +422,21 @@ function EventForm({ initial, ruleId, title }: EventFormProps) {
                 <div role="radiogroup" aria-label="Escopo do evento" className="inline-flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
                   {SCOPES.map((scope) => {
                     const active = form.scope_type === scope;
+                    const locked = ALL_SCOPE_ONLY_TRIGGERS.has(form.trigger_type) && scope !== "all";
                     return (
                       <button
                         key={scope}
                         type="button"
                         role="radio"
                         aria-checked={active}
+                        disabled={locked}
+                        title={locked ? "Este gatilho vale para o sistema todo." : undefined}
                         onClick={() => setScope(scope)}
                         className={cn(
                           "h-8 rounded-lg px-3 text-sm font-medium transition",
                           focusRing,
-                          active ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                          active ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900",
+                          locked && "cursor-not-allowed opacity-40 hover:text-slate-600"
                         )}
                       >
                         {SCOPE_LABEL[scope]}
@@ -483,7 +490,15 @@ function EventForm({ initial, ruleId, title }: EventFormProps) {
                   id="ev-trigger"
                   className={select}
                   value={form.trigger_type}
-                  onChange={(e) => setField("trigger_type", e.target.value)}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setForm((prev) => ({
+                      ...prev,
+                      trigger_type: value,
+                      ...(ALL_SCOPE_ONLY_TRIGGERS.has(value) ? { scope_type: "all" as EventScopeType, scope_ids: [] } : {}),
+                    }));
+                    setErrors((prev) => ({ ...prev, trigger_type: undefined, scope_ids: undefined }));
+                  }}
                   disabled={triggersQuery.isLoading}
                 >
                   {triggersQuery.isLoading && <option value={form.trigger_type}>Carregando...</option>}

@@ -80,7 +80,10 @@ export function parseQueueInput(raw: string): ParsedQueueInput {
           if (typeof raw !== "string" && typeof raw !== "number") return { items: [], error: `${where} precisa ter \`ref\` em texto ou número.` };
           ref = String(raw).trim();
           const p = (entry as { payload?: unknown }).payload;
-          payload = p && typeof p === "object" && !Array.isArray(p) ? (p as Record<string, unknown>) : null;
+          if (p !== undefined && p !== null && (typeof p !== "object" || Array.isArray(p))) {
+            return { items: [], error: `${where}: \`payload\` precisa ser um objeto (ex.: {"valor": 10}).` };
+          }
+          payload = p ? (p as Record<string, unknown>) : null;
         } else {
           return { items: [], error: `${where} precisa ter \`ref\`.` };
         }
@@ -101,6 +104,10 @@ export function parseQueueInput(raw: string): ParsedQueueInput {
     const rows = parseCsv(text, sep);
     const header = rows[0] ?? [];
     const refIndex = header.findIndex((h) => h.toLowerCase() === "ref");
+    const named = header.map((h) => h.trim().toLowerCase()).filter(Boolean);
+    if (refIndex >= 0 && new Set(named).size !== named.length) {
+      return { items: [], error: "O cabeçalho do CSV tem colunas com o mesmo nome. Deixe cada coluna com um nome diferente." };
+    }
     if (refIndex >= 0) {
       const items: QueueItemInput[] = [];
       for (const [offset, cells] of rows.slice(1).entries()) {

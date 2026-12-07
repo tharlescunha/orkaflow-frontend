@@ -76,14 +76,18 @@ export function AutomationQueuePage() {
     void queryClient.invalidateQueries({ queryKey: ["automation-queue", automationId] });
   }
 
+  const sentRef = useRef(0);
+
   const addMutation = useMutation({
     mutationFn: async (items: ReturnType<typeof parseQueueInput>["items"]) => {
       let added = 0;
       let duplicated = 0;
+      sentRef.current = 0;
       for (const chunk of chunkItems(items)) {
         const result = await enqueueItems(automationId, chunk);
         added += result.added;
         duplicated += result.duplicated;
+        sentRef.current += chunk.length;
       }
       return { added, duplicated };
     },
@@ -98,7 +102,12 @@ export function AutomationQueuePage() {
       refresh();
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error, "Não foi possível colocar os itens na fila."));
+      const base = getApiErrorMessage(error, "Não foi possível colocar os itens na fila.");
+      toast.error(
+        sentRef.current > 0
+          ? `${base} Os primeiros ${sentRef.current} itens já entraram; envie de novo: os repetidos são ignorados.`
+          : base,
+      );
       refresh();
     },
   });
@@ -138,8 +147,20 @@ export function AutomationQueuePage() {
       setFormError("Arquivo grande demais (máximo 5 MB). Divida em partes.");
       return;
     }
-    setText(await file.text());
-    setFormError(null);
+    if (text.trim() && !window.confirm("Substituir o que já está escrito pelo conteúdo do arquivo?")) return;
+    try {
+      const bytes = await file.arrayBuffer();
+      let content: string;
+      try {
+        content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch {
+        content = new TextDecoder("windows-1252").decode(bytes); // CSV do Excel em português costuma não ser UTF-8
+      }
+      setText(content);
+      setFormError(null);
+    } catch {
+      setFormError("Não foi possível ler o arquivo.");
+    }
   }
 
   function renderActions(item: QueueItemRead) {

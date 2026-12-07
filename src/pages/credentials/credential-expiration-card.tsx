@@ -23,6 +23,14 @@ const STATUS_LABEL: Record<string, { text: string; className: string }> = {
 export function CredentialExpirationCard({ credentialId }: { credentialId: number }) {
   const query = useQuery({ queryKey: ["credential-expirations"], queryFn: listCredentialExpirations });
   const current = (query.data ?? []).find((item) => item.credential_id === credentialId);
+  if (query.isLoading) return <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500">Carregando o vencimento da senha...</p>;
+  if (query.isError) {
+    return (
+      <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        Não foi possível carregar o vencimento da senha. Recarregue a página antes de alterar.
+      </p>
+    );
+  }
   // A chave recria o formulário quando o valor salvo muda (evita copiar prop para estado dentro de efeito).
   return <ExpirationForm key={`${current?.expires_on ?? "-"}|${current?.warn_days ?? 7}`} credentialId={credentialId} current={current} />;
 }
@@ -30,7 +38,8 @@ export function CredentialExpirationCard({ credentialId }: { credentialId: numbe
 function ExpirationForm({ credentialId, current }: { credentialId: number; current: CredentialExpiration | undefined }) {
   const queryClient = useQueryClient();
   const [date, setDate] = useState(current?.expires_on ?? "");
-  const [warnDays, setWarnDays] = useState(current?.warn_days ?? 7);
+  const [warnDaysText, setWarnDaysText] = useState(String(current?.warn_days ?? 7));
+  const warnDays = Math.min(90, Math.max(1, Number(warnDaysText) || 7));
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["credential-expirations"] });
 
@@ -61,8 +70,11 @@ function ExpirationForm({ credentialId, current }: { credentialId: number; curre
         <p className="text-sm font-medium text-slate-900">Vencimento da senha</p>
         {status && current && (
           <span className={cn(badge, status.className)}>
-            {status.text}
-            {current.days_left >= 0 ? ` (${current.days_left} dia${current.days_left === 1 ? "" : "s"})` : ""}
+            {current.days_left < 0
+              ? `Vencida há ${-current.days_left} dia${current.days_left === -1 ? "" : "s"}`
+              : current.days_left === 0
+                ? "Vence hoje"
+                : `${status.text} (${current.days_left} dia${current.days_left === 1 ? "" : "s"})`}
           </span>
         )}
       </div>
@@ -71,19 +83,19 @@ function ExpirationForm({ credentialId, current }: { credentialId: number; curre
         "Credencial perto de vencer".
       </p>
       <div className="mt-3 flex flex-wrap items-end gap-3">
-        <label className="text-xs font-medium text-slate-600">
+        <label className="block text-xs font-medium text-slate-600">
           Vence em
           <input type="date" className={cn(input, "mt-1 w-44")} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
-        <label className="text-xs font-medium text-slate-600">
+        <label className="block text-xs font-medium text-slate-600">
           Avisar com (dias)
           <input
             type="number"
             min={1}
             max={90}
             className={cn(input, "mt-1 w-28")}
-            value={warnDays}
-            onChange={(e) => setWarnDays(Math.min(90, Math.max(1, Number(e.target.value) || 7)))}
+            value={warnDaysText}
+            onChange={(e) => setWarnDaysText(e.target.value)}
           />
         </label>
         <button type="button" className={btn.primary} disabled={!date || save.isPending} onClick={() => save.mutate()}>
