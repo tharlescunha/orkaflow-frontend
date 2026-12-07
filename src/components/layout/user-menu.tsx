@@ -25,7 +25,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
 
   function handleLogout() {
     // Avisa o servidor (sem esperar) e limpa a sessão local.
-    logoutRequest().catch(() => undefined);
+    logoutRequest(useAuthStore.getState().refreshToken).catch(() => undefined);
     logout();
     navigate("/login");
   }

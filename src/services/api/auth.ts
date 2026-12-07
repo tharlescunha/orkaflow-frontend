@@ -38,7 +38,8 @@ export async function meRequest() {
   return response.data;
 }
 
-export async function logoutRequest() {
-  const response = await api.post("/api/v1/auth/logout");
+export async function logoutRequest(refreshToken?: string | null) {
+  // Com o refresh token o servidor o revoga (deixa de renovar a sessão); sem ele, comportamento antigo.
+  const response = await api.post("/api/v1/auth/logout", refreshToken ? { refresh_token: refreshToken } : undefined);
   return response.data;
 }
