@@ -5,6 +5,7 @@ import { AuthLayout } from "../../layouts/auth-layout";
 import { LoginPage } from "../../pages/auth/login-page";
 import { MicrosoftCallbackPage } from "../../pages/auth/microsoft-callback-page";
 import { DashboardPage } from "../../pages/dashboard/dashboard-page";
+import { AiUsagePage } from "../../pages/ai-usage/ai-usage-page";
 import { TasksPage } from "../../pages/tasks/tasks-page";
 import { TaskDetailPage } from "../../pages/tasks/task-detail-page";
 import { TaskCreatePage } from "../../pages/tasks/task-create-page";
@@ -109,6 +110,7 @@ export const router = createBrowserRouter([
       { index: true, element: <Navigate to="/automations/health" replace /> },
 
       { path: "dashboard", element: <DashboardPage /> },
+      { path: "ai-usage", element: <AiUsagePage /> },
 
       { path: "tasks", element: <TasksPage /> },
       { path: "tasks/new", element: <TaskCreatePage /> },
