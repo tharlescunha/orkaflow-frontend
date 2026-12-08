@@ -315,21 +315,23 @@ function RunnerCard({
   const removed = Boolean(runner.deleted_at);
 
   return (
-    <div className={cn(card, "group relative overflow-hidden transition hover:shadow-md")}>
+    <div className={cn(card, "group relative overflow-hidden transition duration-150 hover:-translate-y-0.5 hover:shadow-md")}>
       <button type="button" onClick={onOpen} className="w-full text-left">
-        {showScreenshot ? (
-          <div className="relative aspect-video overflow-hidden bg-slate-100">
+        {/* Sempre do tamanho de uma imagem: o cartão não cresce nem encolhe quando o print aparece ou some. */}
+        <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-slate-50 to-slate-100">
+          {showScreenshot ? (
             <RunnerScreenshotImage runner={runner} displayName={displayName} className="h-full w-full object-cover" />
-          </div>
-        ) : (
-          // Sem imagem (máquina offline ou sem print): faixa baixa em vez de um bloco vazio do tamanho de uma foto.
-          <div className="flex items-center gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2 text-xs text-slate-500">
-            <Link2Off className="h-4 w-4 shrink-0" strokeWidth={1.8} />
-            {screenshotEmptyText(runner)}
-          </div>
-        )}
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-slate-400">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-slate-200">
+                <Monitor className="h-6 w-6" strokeWidth={1.6} />
+              </span>
+              <span className="text-xs font-medium">{screenshotEmptyText(runner)}</span>
+            </div>
+          )}
+        </div>
 
-        <div className="p-4">
+        <div className="space-y-2.5 border-t border-slate-100 p-4">
           <div className="flex items-start justify-between gap-2">
             <h3 className="truncate text-sm font-semibold text-slate-900" title={displayName}>
               {displayName}
