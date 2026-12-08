@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { ChevronDown, ChevronUp, FileText, GitCommitHorizontal, History, Info, User } from "lucide-react";
 
 import { EmptyState } from "@/components/common/empty-state";
@@ -142,6 +143,21 @@ export function ReleasesPage() {
               Como funciona a numeração de versão?
               {showHelp ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
             </button>
+            <p className="mt-3 text-xs text-slate-600">
+              Telas novas:{" "}
+              <Link to="/events" className="font-medium text-blue-700 underline-offset-2 hover:underline">
+                Events
+              </Link>
+              {" · "}
+              <Link to="/audit" className="font-medium text-blue-700 underline-offset-2 hover:underline">
+                Audit
+              </Link>
+              {" · "}
+              <Link to="/automations" className="font-medium text-blue-700 underline-offset-2 hover:underline">
+                Automations
+              </Link>{" "}
+              (fila de itens e gatilhos ficam dentro de cada automação).
+            </p>
           </div>
 
           <div className="flex items-start gap-8">

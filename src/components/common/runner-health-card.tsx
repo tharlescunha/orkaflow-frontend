@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { HardDrive, KeyRound, Loader2 } from "lucide-react";
 import { getRunnerHealthInfos, getTokenRotation, requestTokenRotation } from "@/services/api/ops";
 import { withApiDetail } from "@/lib/api-error";
@@ -18,6 +20,7 @@ function flagLabel(flag: string) {
 // "Saúde da máquina": o que o worker informa no sinal (disco, recursos ligados, início) e a troca do token da máquina.
 export function RunnerHealthCard({ runnerId }: { runnerId: number }) {
   const queryClient = useQueryClient();
+  const [confirmRotate, setConfirmRotate] = useState(false);
   const healthQuery = useQuery({
     queryKey: ["ops", "runner-health"],
     queryFn: getRunnerHealthInfos,
@@ -34,10 +37,14 @@ export function RunnerHealthCard({ runnerId }: { runnerId: number }) {
   const rotateMutation = useMutation({
     mutationFn: () => requestTokenRotation(runnerId),
     onSuccess: async () => {
+      setConfirmRotate(false);
       toast.success("Troca do token pedida. O worker troca sozinho no próximo sinal e reinicia.");
       await queryClient.invalidateQueries({ queryKey: ["runner", runnerId, "token-rotation"] });
     },
-    onError: (error) => toast.error(withApiDetail("Não foi possível pedir a troca do token.", error)),
+    onError: (error) => {
+      setConfirmRotate(false);
+      toast.error(withApiDetail("Não foi possível pedir a troca do token.", error));
+    },
   });
 
   const info = healthQuery.data?.find((item) => item.runner_id === runnerId);
@@ -55,11 +62,7 @@ export function RunnerHealthCard({ runnerId }: { runnerId: number }) {
             type="button"
             className={btn.secondary}
             disabled={rotateMutation.isPending || rotation.pending}
-            onClick={() => {
-              if (window.confirm("Pedir a troca do token desta máquina? O worker troca sozinho e reinicia quando estiver ocioso.")) {
-                rotateMutation.mutate();
-              }
-            }}
+            onClick={() => setConfirmRotate(true)}
             title="Gera um token novo para esta máquina; o antigo expira em 15 min depois do uso do novo"
           >
             {rotateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
@@ -107,6 +110,16 @@ export function RunnerHealthCard({ runnerId }: { runnerId: number }) {
             </div>
           </div>
         )}
+        <ConfirmDialog
+          open={confirmRotate}
+          tone="warning"
+          title="Trocar o token desta máquina?"
+          description="O worker troca o token sozinho no próximo sinal e reinicia quando estiver ocioso. O token antigo expira 15 minutos depois do uso do novo."
+          confirmLabel="Pedir a troca"
+          isPending={rotateMutation.isPending}
+          onConfirm={() => rotateMutation.mutate()}
+          onCancel={() => setConfirmRotate(false)}
+        />
         {rotation?.pending && <p className="mt-3 text-xs text-slate-500">Troca pedida em {formatDateTime(rotation.requested_at)}; aguardando o worker.</p>}
       </div>
     </section>

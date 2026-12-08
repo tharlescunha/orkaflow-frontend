@@ -202,6 +202,9 @@ export function ApiTokensCard({ userId, userName, onCreated, hideGuideLink }: Ap
                   </option>
                 ))}
               </select>
+              <span className="mt-1 block text-xs text-slate-500">
+                Leitura = só consulta. Operar = roda e para tasks. Total = cadastra e apaga.
+              </span>
             </label>
             <div className="flex gap-2">
               <button

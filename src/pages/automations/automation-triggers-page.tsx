@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { Plug, Plus, Trash2 } from "lucide-react";
 
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { QueryError } from "@/components/common/query-error";
@@ -36,6 +37,7 @@ export function AutomationTriggersPage() {
   const queryClient = useQueryClient();
   const [form, setForm] = useState(emptyForm());
   const [formError, setFormError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<InputTrigger | null>(null);
   const valid = Number.isFinite(automationId) && automationId > 0;
 
   const automationQuery = useQuery({
@@ -85,8 +87,14 @@ export function AutomationTriggersPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (trigger: InputTrigger) => deleteInputTrigger(trigger.id),
-    onSuccess: refresh,
-    onError: (error) => toast.error(getApiErrorMessage(error)),
+    onSuccess: () => {
+      setDeleting(null);
+      refresh();
+    },
+    onError: (error) => {
+      setDeleting(null);
+      toast.error(getApiErrorMessage(error));
+    },
   });
 
   const testMutation = useMutation({
@@ -101,12 +109,6 @@ export function AutomationTriggersPage() {
     if (form.kind === "sharepoint" && !form.site.trim()) return setFormError("Informe o site do SharePoint.");
     setFormError(null);
     createMutation.mutate();
-  }
-
-  function handleDelete(trigger: InputTrigger) {
-    if (window.confirm(`Apagar o gatilho "${trigger.name}"? Os itens que ele já colocou na fila continuam lá.`)) {
-      deleteMutation.mutate(trigger);
-    }
   }
 
   const automationName = automationQuery.data?.name ?? `#${automationId}`;
@@ -248,7 +250,7 @@ export function AutomationTriggersPage() {
                         <button type="button" className={btn.secondary} disabled={toggleMutation.isPending} onClick={() => toggleMutation.mutate(trigger)}>
                           {trigger.active ? "Desativar" : "Ativar"}
                         </button>
-                        <button type="button" className={btn.secondary} onClick={() => handleDelete(trigger)} aria-label="Apagar gatilho">
+                        <button type="button" className={btn.secondary} onClick={() => setDeleting(trigger)} aria-label="Apagar gatilho">
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
@@ -260,6 +262,17 @@ export function AutomationTriggersPage() {
           </div>
         )}
       </section>
+
+      <ConfirmDialog
+        open={deleting !== null}
+        tone="danger"
+        title="Apagar gatilho?"
+        description={deleting ? `O gatilho "${deleting.name}" será apagado. Os itens que ele já colocou na fila continuam lá.` : undefined}
+        confirmLabel="Apagar"
+        isPending={deleteMutation.isPending}
+        onConfirm={() => deleting && deleteMutation.mutate(deleting)}
+        onCancel={() => setDeleting(null)}
+      />
     </div>
   );
 }

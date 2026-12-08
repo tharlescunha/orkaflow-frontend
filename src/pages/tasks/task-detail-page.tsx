@@ -58,6 +58,8 @@ import { btn, card, cardBody, cardHeader, cardTitle, link } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 import { toast } from "@/store/toast-store";
 import { TaskLogConsole } from "./task-log-console";
+import { ForceStopDescription, SafeStopDescription } from "./task-stop-text";
+import { useReservedQueueItems } from "./use-reserved-queue-items";
 import { buildConsoleLines, normalizeDisplayText, splitFinalMessage } from "./task-log-utils";
 
 const LIVE_STATUSES = ["running", "waiting", "ready", "stop_requested"];
@@ -419,6 +421,11 @@ export function TaskDetailPage() {
   });
 
   const task = taskQuery.data;
+  const reservedItems = useReservedQueueItems(
+    task?.automation_id,
+    taskId,
+    pendingConfirm === "request-stop" || pendingConfirm === "force-stop"
+  );
   const isLive = LIVE_STATUSES.includes(String(task?.status ?? ""));
 
   const taskLogsQuery = useQuery({
@@ -1354,7 +1361,7 @@ export function TaskDetailPage() {
       <ConfirmDialog
         open={pendingConfirm === "request-stop"}
         title={`Parar a task #${taskId} com segurança?`}
-        description="O robô recebe o pedido e encerra no próximo ponto seguro. Pode levar alguns minutos."
+        description={<SafeStopDescription reserved={reservedItems} />}
         confirmLabel="Parar com segurança"
         cancelLabel="Voltar"
         isPending={requestStopMutation.isPending}
@@ -1365,7 +1372,7 @@ export function TaskDetailPage() {
       <ConfirmDialog
         open={pendingConfirm === "force-stop"}
         title={`Parada forçada da task #${taskId}`}
-        description="O processo é interrompido na hora, sem esperar o robô terminar o que estava fazendo. Itens em andamento podem ficar pela metade. Use só quando a parada segura não funcionou."
+        description={<ForceStopDescription reserved={reservedItems} />}
         confirmLabel="Forçar parada"
         cancelLabel="Voltar"
         tone="danger"

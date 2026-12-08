@@ -35,24 +35,37 @@ export type NavItem = {
   label: string;
   to: string;
   icon: ComponentType<{ className?: string }>;
-  // Palavras extras para a busca global achar a tela.
+  // Palavras extras para a busca global achar a tela (inclui os nomes em português).
   keywords?: string;
   badgeKey?: "errors";
   // Item que só aparece para quem ligou a função no próprio perfil.
   requires?: "sync";
+  // Função lançada na atualização de dezembro/2026: ganha o selo "Novo" por NEW_BADGE_DAYS dias.
+  isNew?: boolean;
 };
 
 export type NavGroup = { title: string; items: NavItem[] };
 
-// Menu do painel: usado pela sidebar, pelo caminho no topo e pela busca global (Ctrl+K).
+// Data do lançamento das funções novas e por quantos dias o selo "Novo" aparece (sem estado no servidor).
+export const NEW_BADGE_SINCE = "2026-12-10";
+export const NEW_BADGE_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+// `dayBucket` = Math.floor(Date.now() / 86_400_000), calculado fora do render (veja a sidebar).
+export function isNewBadgeActive(dayBucket: number) {
+  const launchDay = Math.floor(Date.parse(`${NEW_BADGE_SINCE}T00:00:00Z`) / DAY_MS);
+  return dayBucket < launchDay + NEW_BADGE_DAYS;
+}
+
+// Menu do painel (em inglês): usado pela sidebar, pelo caminho no topo e pela busca global (Ctrl+K).
 export const NAV_GROUPS: NavGroup[] = [
   {
     title: "Status",
     items: [
-      { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard, keywords: "indicadores métricas" },
+      { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard, keywords: "painel indicadores métricas" },
       { label: "Health", to: "/automations/health", icon: Activity, keywords: "saúde automações atrasado" },
       { label: "Tasks", to: "/tasks", icon: ClipboardList, keywords: "execuções fila" },
-      { label: "Database Status", to: "/status/database", icon: Database, keywords: "banco de dados sql azure dtu travamento consultas lentas capacidade" },
+      { label: "Database", to: "/status/database", icon: Database, keywords: "banco de dados sql azure dtu travamento consultas lentas capacidade" },
       { label: "Sync", to: "/sync", icon: RefreshCw, requires: "sync", keywords: "painel pessoal sistemas externos ping" },
     ],
   },
@@ -60,66 +73,71 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "Operation",
     items: [
       { label: "New Task", to: "/tasks/new", icon: PlusSquare, keywords: "nova task executar rodar" },
-      { label: "Logs", to: "/logs", icon: ScrollText, keywords: "máquina ao vivo" },
-      { label: "Errors", to: "/errors", icon: Siren, badgeKey: "errors", keywords: "erros falhas" },
+      { label: "Logs", to: "/logs", icon: ScrollText, keywords: "máquina ao vivo registros" },
+      { label: "Errors", to: "/errors", icon: Siren, badgeKey: "errors", keywords: "erros erro falhas" },
     ],
   },
   {
-    title: "Execução",
+    title: "Runners",
     items: [
-      { label: "Runners", to: "/runners", icon: Server, keywords: "máquinas" },
+      { label: "Runners", to: "/runners", icon: Server, keywords: "máquinas máquina" },
       { label: "Runner Config", to: "/runner-configs", icon: Settings2, keywords: "configuração máquinas" },
-      { label: "Guia do Bot", to: "/worker-registration", icon: FileText, keywords: "maestro robô main.py como fazer" },
+      { label: "Bot Guide", to: "/worker-registration", icon: FileText, keywords: "guia do bot maestro robô main.py como fazer" },
     ],
   },
   {
-    title: "Automação",
+    title: "Automation",
     items: [
       { label: "Bots", to: "/bots", icon: Bot, keywords: "robôs" },
-      { label: "Versões de Bot", to: "/bot-versions", icon: Boxes, keywords: "git release" },
-      { label: "Automações", to: "/automations", icon: PlaySquare },
-      { label: "Agendamentos", to: "/schedules", icon: CalendarClock, keywords: "cron horário" },
-      { label: "Grupos exclusivos", to: "/exclusive-groups", icon: Lock, keywords: "concorrência não rodar junto mesma senha" },
-      { label: "Repositórios", to: "/repositories", icon: FolderGit2, keywords: "áreas" },
-      { label: "Variáveis", to: "/env-variables", icon: Variable, keywords: "ambiente env" },
+      { label: "Bot Versions", to: "/bot-versions", icon: Boxes, keywords: "versões de bot git release" },
+      {
+        label: "Automations",
+        to: "/automations",
+        icon: PlaySquare,
+        keywords: "automações fila itens csv gatilho gatilhos outlook sharepoint",
+      },
+      { label: "Events", to: "/events", icon: Zap, isNew: true, keywords: "eventos gatilho gatilhos quando então webhook teams fila itens csv outlook sharepoint" },
+      { label: "Schedules", to: "/schedules", icon: CalendarClock, keywords: "agendamentos cron horário" },
+      { label: "Exclusive Groups", to: "/exclusive-groups", icon: Lock, keywords: "grupos exclusivos concorrência não rodar junto mesma senha" },
+      { label: "Repositories", to: "/repositories", icon: FolderGit2, keywords: "repositórios áreas" },
+      { label: "Variables", to: "/env-variables", icon: Variable, keywords: "variáveis ambiente env" },
     ],
   },
   {
-    title: "Segurança",
+    title: "Security",
     items: [
-      { label: "Credenciais", to: "/credentials", icon: KeyRound, keywords: "senhas cofre" },
+      { label: "Credentials", to: "/credentials", icon: KeyRound, keywords: "credenciais senhas cofre" },
       {
-        label: "Liberar acesso",
+        label: "Access Release",
         to: "/access-releases",
         icon: UserCheck,
-        keywords: "desbloquear usuario bloqueado senha sap aprovador liberar",
+        keywords: "liberar acesso desbloquear usuario bloqueado senha sap aprovador liberar",
       },
     ],
   },
   {
-    title: "Integração",
+    title: "Integration",
     items: [
       { label: "MCP", to: "/integration/mcp", icon: Plug, keywords: "ia claude token" },
       { label: "API", to: "/integration/api", icon: BookOpen, keywords: "documentação rotas" },
       // A tela só faz uma coisa: abrir chamado no desk quando o agendamento falha N vezes seguidas.
-      { label: "Chamado de erro", to: "/notifications", icon: Bell, keywords: "notificações chamado desk webhook" },
-      { label: "Eventos", to: "/events", icon: Zap, keywords: "gatilho quando então webhook teams" },
+      { label: "Error Tickets", to: "/notifications", icon: Bell, keywords: "chamado de erro notificações chamado desk webhook" },
     ],
   },
   {
-    title: "Administração",
+    title: "Administration",
     items: [
-      { label: "Calendários", to: "/calendars", icon: CalendarDays, keywords: "feriados dias úteis janela" },
+      { label: "Calendars", to: "/calendars", icon: CalendarDays, keywords: "calendários feriados dias úteis janela" },
       {
-        label: "Atualizações",
+        label: "Updates",
         to: "/releases",
         icon: History,
-        keywords: "versão versões novidades changelog melhorias correções o que mudou",
+        keywords: "atualizações versão versões novidades changelog melhorias correções o que mudou",
       },
-      { label: "Usuários", to: "/users", icon: Users },
-      { label: "Auditoria", to: "/audit", icon: ScrollText, keywords: "log quem fez histórico alterações rastro mcp token" },
-      { label: "Configurações", to: "/settings", icon: SlidersHorizontal, keywords: "ambientes git token devops github works worker versão atualizar" },
-      { label: "Perfil", to: "/profile", icon: UserCircle2, keywords: "minha conta senha" },
+      { label: "Users", to: "/users", icon: Users, keywords: "usuários" },
+      { label: "Audit", to: "/audit", icon: ScrollText, isNew: true, keywords: "auditoria log quem fez histórico alterações rastro mcp token" },
+      { label: "Settings", to: "/settings", icon: SlidersHorizontal, keywords: "configurações ambientes git token devops github works worker versão atualizar" },
+      { label: "Profile", to: "/profile", icon: UserCircle2, keywords: "perfil minha conta senha" },
     ],
   },
 ];
@@ -133,7 +151,7 @@ export function isExactOnly(path: string) {
   return ALL_PATHS.some((other) => other !== path && other.startsWith(`${path}/`));
 }
 
-// Grupo e tela da rota atual, para o caminho no topo ("Operação / Tasks").
+// Grupo e tela da rota atual, para o caminho no topo ("Operation / Tasks").
 export function describeRoute(pathname: string): { group?: string; label?: string } {
   let best: { group: string; item: NavItem } | null = null;
   for (const group of NAV_GROUPS) {

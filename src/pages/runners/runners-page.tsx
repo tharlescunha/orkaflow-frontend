@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, Link2Off, Monitor, Pencil, Power, Server, Trash2, X } from "lucide-react";
+import { Eye, HardDrive, Link2Off, Monitor, Pencil, Power, Server, ShieldAlert, Trash2, X } from "lucide-react";
 
 import {
   activateRunner,
@@ -13,7 +13,9 @@ import {
   type RunnerRead,
 } from "@/services/api/runners";
 import { getRunnerHealth, getRunnerStatusText } from "@/lib/health";
-import { RunnerBadges, RunnerHeartbeatText } from "@/components/common/runner-badges";
+import { getRunnerHealthInfos, type RunnerHealthInfo } from "@/services/api/ops";
+import { useOpsStatus } from "@/hooks/use-ops-status";
+import { RunnerBadges } from "@/components/common/runner-badges";
 import { PageHeader } from "@/components/common/page-header";
 import { FilterBar, SearchInput } from "@/components/common/filter-bar";
 import { QueryError } from "@/components/common/query-error";
@@ -24,7 +26,7 @@ import { RefreshIndicator } from "@/components/common/refresh-indicator";
 import { RunnerCardSkeleton } from "@/components/common/skeleton";
 import { toast } from "@/store/toast-store";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { formatDateTime } from "@/lib/format";
+import { EMPTY, formatDateTime, formatRelative } from "@/lib/format";
 import { normalizeSearch } from "@/lib/search";
 import { badge, btn, card, select, tone } from "@/lib/ui";
 import { cn } from "@/lib/utils";
@@ -98,6 +100,25 @@ export function RunnersPage() {
     refetchInterval: REFRESH_MS,
     refetchIntervalInBackground: false,
   });
+
+  // Disco e quarentena de todas as máquinas de uma vez (servidor antigo ou sem permissão: só some a informação).
+  const healthInfosQuery = useQuery({
+    queryKey: ["ops", "runner-health"],
+    queryFn: getRunnerHealthInfos,
+    retry: false,
+    staleTime: 30_000,
+    refetchInterval: REFRESH_MS * 3,
+    refetchIntervalInBackground: false,
+  });
+  const opsQuery = useOpsStatus();
+  const healthByRunner = useMemo(
+    () => new Map((healthInfosQuery.data ?? []).map((info) => [info.runner_id, info])),
+    [healthInfosQuery.data],
+  );
+  const quarantinedIds = useMemo(
+    () => new Set((opsQuery.data?.protections.open ?? []).filter((item) => item.kind === "quarantine").map((item) => item.target_id)),
+    [opsQuery.data],
+  );
 
   function invalidate() {
     queryClient.invalidateQueries({ queryKey: ["runners-page"] });
@@ -241,6 +262,8 @@ export function RunnersPage() {
                 <RunnerCard
                   key={runner.id}
                   runner={runner}
+                  info={healthByRunner.get(runner.id)}
+                  quarantined={quarantinedIds.has(runner.id)}
                   onOpen={() => navigate(`/runners/${runner.id}`)}
                   onPreview={() => setPreviewRunner(runner)}
                   onEdit={() => navigate(`/runner-configs/${runner.id}/edit`)}
@@ -297,6 +320,8 @@ export function RunnersPage() {
 
 function RunnerCard({
   runner,
+  info,
+  quarantined,
   onOpen,
   onPreview,
   onEdit,
@@ -304,6 +329,8 @@ function RunnerCard({
   onRemove,
 }: {
   runner: RunnerRead;
+  info?: RunnerHealthInfo;
+  quarantined: boolean;
   onOpen: () => void;
   onPreview: () => void;
   onEdit: () => void;
@@ -344,10 +371,22 @@ function RunnerCard({
               <p className="text-xs font-medium text-slate-500">Removido em {formatDateTime(runner.deleted_at)}</p>
             ) : (
               <>
-                <RunnerBadges runner={runner} showNoSignal={false} />
-                <p className="text-xs">
-                  <RunnerHeartbeatText runner={runner} />
-                </p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <RunnerBadges runner={runner} showNoSignal={false} />
+                  {quarantined && (
+                    <span
+                      className={cn(badge, tone.warning)}
+                      title="A máquina falhou em várias execuções e saiu da fila por um tempo. Libere em Erros, depois de corrigir a causa."
+                    >
+                      <ShieldAlert className="mr-1 h-3 w-3" />
+                      Pausada pelo sistema
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs">
+                  <LastSignalText runner={runner} />
+                  <DiskFreeText info={info} />
+                </div>
               </>
             )}
           </div>
@@ -391,6 +430,39 @@ function RunnerCard({
         </div>
       )}
     </div>
+  );
+}
+
+// "Último sinal" da máquina, com o mesmo critério de cores do restante do painel.
+function LastSignalText({ runner }: { runner: RunnerRead }) {
+  const health = getRunnerHealth(runner);
+  const minutes = health.heartbeatMinutes;
+  const color =
+    !runner.last_heartbeat || health.staleHeartbeat
+      ? "font-semibold text-red-700"
+      : minutes !== null && minutes >= 2
+        ? "font-semibold text-amber-700"
+        : "text-slate-500";
+  return (
+    <span className={color} title={runner.last_heartbeat ? formatDateTime(runner.last_heartbeat) : undefined}>
+      Último sinal: {runner.last_heartbeat ? formatRelative(runner.last_heartbeat) : "nunca"}
+    </span>
+  );
+}
+
+// Disco livre informado pelo worker; vermelho quando o servidor marca como pouco espaço (menos de 5 GB ou 10%).
+function DiskFreeText({ info }: { info?: RunnerHealthInfo }) {
+  if (!info) return null;
+  const text = info.disk_free_gb != null ? `${info.disk_free_gb} GB` : EMPTY;
+  return (
+    <span
+      className={cn("inline-flex items-center gap-1", info.disk_low ? "font-semibold text-red-700" : "text-slate-500")}
+      title={info.disk_low ? "Pouco espaço: abra espaço antes que as tasks falhem" : "Disco livre"}
+    >
+      <HardDrive className="h-3 w-3" />
+      Disco livre: {text}
+      {info.disk_low && " (baixo)"}
+    </span>
   );
 }
 

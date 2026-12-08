@@ -46,7 +46,7 @@ export function SystemHealthBanner() {
       ...problemDatabases.map((db) => `banco:${db.server}/${db.name}:${db.reasons.join("|")}`),
       ...stuckTasks.map(({ task }) => `parada:${task.id}`),
       // Serviço parado/banco atrasado: o "Dispensar" vale por 1 hora e o aviso volta.
-      ...opsProblems.map((problem) => `${problem.key}@${hourBucket}`),
+      ...opsProblems.map((problem) => (problem.lasting ? problem.key : `${problem.key}@${hourBucket}`)),
     ],
     [failedTasks, problemRunners, problemDatabases, stuckTasks, opsProblems, hourBucket],
   );
@@ -111,7 +111,7 @@ export function SystemHealthBanner() {
         <button
           type="button"
           onClick={dismiss}
-          title="Esconder este aviso até aparecer um erro, runner, banco ou task parada novos"
+          title="Esconder este aviso até aparecer um erro, runner, banco, proteção ou task parada novos"
           className="inline-flex items-center gap-1 border-l border-red-200 pl-3 text-xs text-red-800/80 hover:text-red-900"
         >
           <X className="h-3.5 w-3.5" />
@@ -166,6 +166,24 @@ export function SystemHealthBanner() {
                       {db.name}
                     </Link>{" "}
                     ({db.reasons.join(", ")})
+                  </span>
+                ))}
+              </span>
+            </div>
+          )}
+
+          {opsProblems.length > 0 && (
+            <div>
+              <span className="font-semibold">Alertas do sistema: </span>
+              <span className="text-red-800/90">
+                {opsProblems.map((problem, index) => (
+                  <span key={problem.key}>
+                    {index > 0 && "; "}
+                    {problem.label} (
+                    <Link to={problem.to} className={linkClass}>
+                      Ver detalhes
+                    </Link>
+                    )
                   </span>
                 ))}
               </span>

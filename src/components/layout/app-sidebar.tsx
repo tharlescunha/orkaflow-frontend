@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 
 import { useSystemHealth } from "@/hooks/use-system-health";
-import { APP_VERSION, ENVIRONMENT_LABEL, NAV_GROUPS, isExactOnly } from "@/lib/navigation";
+import { APP_VERSION, ENVIRONMENT_LABEL, NAV_GROUPS, isExactOnly, isNewBadgeActive } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 import { UserMenu } from "./user-menu";
@@ -38,6 +38,14 @@ type AppSidebarProps = {
 export function AppSidebar({ collapsed, mobile = false, onNavigate }: AppSidebarProps) {
   const [hovered, setHovered] = useState(false);
   const syncEnabled = useAuthStore((state) => Boolean(state.user?.sync_enabled));
+
+  // Dia atual (calculado fora do render, como no aviso de saúde): o selo "Novo" some sozinho depois de 30 dias.
+  const [dayBucket, setDayBucket] = useState(() => Math.floor(Date.now() / 86_400_000));
+  useEffect(() => {
+    const timer = setInterval(() => setDayBucket(Math.floor(Date.now() / 86_400_000)), 3_600_000);
+    return () => clearInterval(timer);
+  }, []);
+  const showNewBadges = isNewBadgeActive(dayBucket);
 
   const isOpen = mobile || !collapsed || hovered;
   const { failedTasks } = useSystemHealth();
@@ -102,6 +110,7 @@ export function AppSidebar({ collapsed, mobile = false, onNavigate }: AppSidebar
                   {group.items.filter((item) => item.requires !== "sync" || syncEnabled).map((item) => {
                     const Icon = item.icon;
                     const showBadge = item.badgeKey === "errors" && errorsBadge > 0;
+                    const showNew = Boolean(item.isNew) && showNewBadges;
                     return (
                       <NavLink
                         key={item.to}
@@ -124,8 +133,17 @@ export function AppSidebar({ collapsed, mobile = false, onNavigate }: AppSidebar
                               {errorsBadge > 99 ? "99+" : errorsBadge}
                             </span>
                           )}
+                          {!isOpen && showNew && (
+                            <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-blue-600 ring-2 ring-white" aria-hidden="true" />
+                          )}
                         </span>
                         {isOpen && <span className="truncate">{item.label}</span>}
+                        {isOpen && showNew && (
+                          <span className="ml-auto shrink-0 rounded-full bg-blue-600 px-1.5 py-px text-[10px] font-bold leading-4 text-white">
+                            Novo<span className="sr-only"> (função nova)</span>
+                          </span>
+                        )}
+                        {!isOpen && showNew && <span className="sr-only"> (novo)</span>}
                         {isOpen && showBadge && (
                           <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white">
                             {errorsBadge > 99 ? "99+" : errorsBadge}

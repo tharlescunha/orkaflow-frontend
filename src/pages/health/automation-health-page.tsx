@@ -25,6 +25,7 @@ import { FilterBar, SearchInput } from "@/components/common/filter-bar";
 import { QueryError } from "@/components/common/query-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { ProtectionsCard } from "@/components/common/ops-cards";
 import { CredentialAlertStrip } from "@/components/common/credential-status";
 import { RefreshIndicator } from "@/components/common/refresh-indicator";
 import { HealthCardSkeleton } from "@/components/common/skeleton";
@@ -647,6 +648,9 @@ export function AutomationHealthPage({
           {grid}
         </section>
       ) : (
+        <>
+        {/* Só aparece quando o sistema pausou algo sozinho; nas telas filtradas por automação não entra. */}
+        {!onlyAutomationIds && <ProtectionsCard />}
         <section className={card}>
           <PageHeader
             title={title}
@@ -731,6 +735,7 @@ export function AutomationHealthPage({
 
           <div className="p-5">{grid}</div>
         </section>
+        </>
       )}
 
       <ConfirmDialog

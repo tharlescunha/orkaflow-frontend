@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Pencil, Play, Plus, Power, Workflow } from "lucide-react";
 
@@ -269,7 +269,7 @@ export function AutomationsPage() {
         </FilterBar>
 
         {automationsQuery.isLoading ? (
-          <TableSkeleton rows={6} columns={6} />
+          <TableSkeleton rows={6} columns={9} />
         ) : automationsQuery.isError ? (
           <div className="px-5 py-5">
             <QueryError
@@ -312,6 +312,7 @@ export function AutomationsPage() {
                   <th className={table.th}>Bot</th>
                   <th className={table.th}>Prioridade</th>
                   <th className={table.th}>Status</th>
+                  <th className={table.th}>Fila</th>
                   <th className={table.th}>Criada em</th>
                   <th className={table.thRight}>Ações</th>
                 </tr>
@@ -366,6 +367,33 @@ export function AutomationsPage() {
                       <span className={cn(badge, automation.active ? tone.success : tone.neutral)}>
                         {automation.active ? "Ativa" : "Inativa"}
                       </span>
+                      {automation.paused_by_system ? (
+                        <span
+                          className={cn(badge, tone.danger, "mt-1 block w-fit")}
+                          title={`O sistema parou de criar tasks desta automação após falhas técnicas seguidas${
+                            automation.paused_reason ? `: ${automation.paused_reason}` : ""
+                          }. Uma nova tentativa é liberada sozinha depois do tempo de espera, ou um administrador libera no painel (cartão de proteções).`}
+                        >
+                          Pausada pelo sistema
+                        </span>
+                      ) : null}
+                    </td>
+
+                    <td className={table.td} onClick={(event) => event.stopPropagation()}>
+                      {(automation.queue_pending ?? 0) + (automation.queue_errors ?? 0) > 0 ? (
+                        <Link
+                          to={`/automations/${automation.id}/queue`}
+                          className="block whitespace-nowrap text-xs font-medium text-blue-600 hover:underline"
+                          title="Abrir a fila de entrada desta automação"
+                        >
+                          {automation.queue_pending ?? 0} pendente(s)
+                          {(automation.queue_errors ?? 0) > 0 ? (
+                            <span className="ml-1 text-red-600">· {automation.queue_errors} com erro</span>
+                          ) : null}
+                        </Link>
+                      ) : (
+                        <span className="text-xs text-slate-400">---</span>
+                      )}
                     </td>
 
                     <td className={cn(table.tdMuted, "whitespace-nowrap")}>{formatDateTime(automation.created_at)}</td>

@@ -18,7 +18,7 @@ import { TaskStuckBadge } from "@/components/common/task-stuck-badge";
 import { getApiErrorMessage, withApiDetail } from "@/lib/api-error";
 import { EMPTY, formatDateTime, formatDuration, formatTimeSmart } from "@/lib/format";
 import { rerunPayload } from "@/lib/run-task";
-import { badge, btn, card, table, tone } from "@/lib/ui";
+import { badge, btn, card, input, table, tone } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api/client";
 import { listRunners } from "@/services/api/runners";
@@ -33,6 +33,9 @@ import {
 } from "@/services/api/tasks";
 import { toast } from "@/store/toast-store";
 
+import { ForceStopDescription, SafeStopDescription } from "./task-stop-text";
+import { useReservedQueueItems } from "./use-reserved-queue-items";
+
 const TASK_CSV_HEADER = [
   "ID",
   "Automação",
@@ -46,6 +49,8 @@ const TASK_CSV_HEADER = [
   "Origem",
   "Criada por",
   "Mensagem final",
+  "Itens processados",
+  "Itens com falha",
 ];
 
 function taskCsvRow(task: TaskListItem) {
@@ -62,6 +67,8 @@ function taskCsvRow(task: TaskListItem) {
     task.execution_mode,
     task.created_by_name ?? "",
     (task.final_message ?? "").split("\n")[0].slice(0, 500),
+    task.items_processed ?? 0,
+    task.items_failed ?? 0,
   ];
 }
 
@@ -80,6 +87,79 @@ const statusOptions: Array<{ value: TaskStatus; label: string }> = [
   { value: "timeout", label: "Timeout" },
   { value: "canceled", label: "Cancelada" },
 ];
+
+// Atalho "Só falhas": os três estados que contam como falha de execução.
+const FAILURE_STATUSES: TaskStatus[] = ["error", "timeout", "forced_stop"];
+
+type PeriodOption = "today" | "24h" | "7d" | "custom";
+const PERIOD_OPTIONS: Array<{ value: PeriodOption; label: string }> = [
+  { value: "today", label: "Hoje" },
+  { value: "24h", label: "Últimas 24 h" },
+  { value: "7d", label: "7 dias" },
+  { value: "custom", label: "Personalizado" },
+];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function parsePeriod(value: string | null): PeriodOption | "" {
+  return PERIOD_OPTIONS.some((option) => option.value === value) ? (value as PeriodOption) : "";
+}
+
+function parseDateParam(value: string | null): string {
+  return value && DATE_RE.test(value) ? value : "";
+}
+
+function localDate(value: string, endOfDay: boolean) {
+  const [year, month, day] = value.split("-").map(Number);
+  return endOfDay ? new Date(year, month - 1, day, 23, 59, 59, 999) : new Date(year, month - 1, day, 0, 0, 0, 0);
+}
+
+// Período -> created_from / created_to (ISO, no fuso do navegador). Calculado na hora da busca, então "24 h" acompanha o relógio.
+function periodRange(period: PeriodOption | "", from: string, to: string): { createdFrom?: string; createdTo?: string } {
+  const now = new Date();
+  if (period === "today") {
+    return { createdFrom: new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString() };
+  }
+  if (period === "24h") return { createdFrom: new Date(now.getTime() - 24 * 3600 * 1000).toISOString() };
+  if (period === "7d") return { createdFrom: new Date(now.getTime() - 7 * 24 * 3600 * 1000).toISOString() };
+  if (period === "custom") {
+    return {
+      createdFrom: from ? localDate(from, false).toISOString() : undefined,
+      createdTo: to ? localDate(to, true).toISOString() : undefined,
+    };
+  }
+  return {};
+}
+
+function periodChipLabel(period: PeriodOption, from: string, to: string) {
+  if (period !== "custom") return PERIOD_OPTIONS.find((option) => option.value === period)?.label ?? period;
+  const fmt = (value: string) => value.split("-").reverse().join("/");
+  if (from && to) return `${fmt(from)} a ${fmt(to)}`;
+  if (from) return `desde ${fmt(from)}`;
+  if (to) return `até ${fmt(to)}`;
+  return "Personalizado";
+}
+
+function sameSet(a: string[], b: string[]) {
+  return a.length === b.length && a.every((item) => b.includes(item));
+}
+
+function chipButtonClass(active: boolean) {
+  return cn(
+    "inline-flex h-9 items-center rounded-full border px-3 text-xs font-medium transition-colors",
+    active ? "border-blue-300 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+  );
+}
+
+function TaskItemsCell({ task }: { task: TaskListItem }) {
+  const ok = task.items_processed ?? 0;
+  const failed = task.items_failed ?? 0;
+  if (ok === 0 && failed === 0) return <span>{EMPTY}</span>;
+  return (
+    <span title={`${ok} processados, ${failed} com falha`} className="tabular-nums">
+      {ok} / <span className={failed > 0 ? "font-semibold text-red-700" : undefined}>{failed}</span>
+    </span>
+  );
+}
 
 const STATUS_VALUES = new Set<string>(statusOptions.map((option) => option.value));
 const FINAL_STATUSES: TaskStatus[] = ["finished", "error", "timeout", "canceled", "forced_stop"];
@@ -153,6 +233,8 @@ async function fetchTasks(params: {
   statuses: TaskStatus[];
   automationIds: number[];
   runnerIds: number[];
+  createdFrom?: string;
+  createdTo?: string;
 }): Promise<TaskListResponse> {
   const response = await api.get<TaskListResponse>("/api/v1/tasks/", {
     params: {
@@ -161,6 +243,8 @@ async function fetchTasks(params: {
       statuses: params.statuses,
       automation_ids: params.automationIds,
       runner_ids: params.runnerIds,
+      created_from: params.createdFrom,
+      created_to: params.createdTo,
     },
     paramsSerializer: {
       indexes: null,
@@ -181,10 +265,20 @@ export function TasksPage() {
   const selectedStatuses = useMemo(() => parseStatusList(searchParams.get("status")), [searchParams]);
   const selectedAutomationIds = useMemo(() => parseNumberList(searchParams.get("automation")), [searchParams]);
   const selectedRunnerIds = useMemo(() => parseNumberList(searchParams.get("runner")), [searchParams]);
+  const period = parsePeriod(searchParams.get("period"));
+  const periodFrom = parseDateParam(searchParams.get("from"));
+  const periodTo = parseDateParam(searchParams.get("to"));
 
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
 
   const skip = (page - 1) * PAGE_SIZE;
+
+  // Nos diálogos de parada, mostra quantos itens da fila de entrada a task está segurando.
+  const reservedItems = useReservedQueueItems(
+    pendingAction?.task.automation_id,
+    pendingAction?.task.id,
+    pendingAction?.kind === "request-stop" || pendingAction?.kind === "force-stop"
+  );
 
   // Qualquer filtro novo volta para a primeira página (no handler, não em efeito).
   function updateParams(changes: Record<string, string | null>, resetPage = true) {
@@ -249,7 +343,7 @@ export function TasksPage() {
   );
 
   const tasksQuery = useQuery({
-    queryKey: ["tasks", page, selectedStatuses, selectedAutomationIds, selectedRunnerIds],
+    queryKey: ["tasks", page, selectedStatuses, selectedAutomationIds, selectedRunnerIds, period, periodFrom, periodTo],
     queryFn: () =>
       fetchTasks({
         skip,
@@ -257,6 +351,7 @@ export function TasksPage() {
         statuses: selectedStatuses,
         automationIds: selectedAutomationIds,
         runnerIds: selectedRunnerIds,
+        ...periodRange(period, periodFrom, periodTo),
       }),
     refetchInterval: REFRESH_INTERVAL_MS,
     refetchIntervalInBackground: false,
@@ -348,7 +443,7 @@ export function TasksPage() {
   );
 
   const hasActiveFilters =
-    taskIdSearch !== "" || selectedStatuses.length > 0 || selectedAutomationIds.length > 0 || selectedRunnerIds.length > 0;
+    taskIdSearch !== "" || selectedStatuses.length > 0 || selectedAutomationIds.length > 0 || selectedRunnerIds.length > 0 || period !== "";
 
   function changeStatuses(next: TaskStatus[]) {
     updateParams({ status: next.join(",") });
@@ -366,8 +461,17 @@ export function TasksPage() {
     updateParams({ q: value });
   }
 
+  function changePeriod(next: PeriodOption | "") {
+    // Clicar de novo no período ativo desliga o filtro; sair do personalizado limpa as datas.
+    updateParams({ period: next === period ? null : next, from: null, to: null });
+  }
+
+  function toggleOnlyFailures() {
+    changeStatuses(sameSet(selectedStatuses, FAILURE_STATUSES) ? [] : FAILURE_STATUSES);
+  }
+
   function clearFilters() {
-    updateParams({ q: null, status: null, automation: null, runner: null });
+    updateParams({ q: null, status: null, automation: null, runner: null, period: null, from: null, to: null });
   }
 
   function changePage(next: number) {
@@ -379,7 +483,18 @@ export function TasksPage() {
     await queryClient.invalidateQueries({ queryKey: ["task-filter-options"] });
   }
 
+  const onlyFailures = sameSet(selectedStatuses, FAILURE_STATUSES);
+
   const chips = [
+    ...(period
+      ? [
+          {
+            key: "period",
+            label: `Período: ${periodChipLabel(period, periodFrom, periodTo)}`,
+            onRemove: () => updateParams({ period: null, from: null, to: null }),
+          },
+        ]
+      : []),
     ...(taskIdSearch ? [{ key: "q", label: `ID: ${taskIdSearch}`, onRemove: () => changeSearch("") }] : []),
     ...selectedStatuses.map((status) => ({
       key: `status-${status}`,
@@ -517,12 +632,57 @@ export function TasksPage() {
           searchPlaceholder="Buscar runner..."
           className="w-full sm:w-52"
         />
+
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Período da criação da task">
+          {PERIOD_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={period === option.value}
+              onClick={() => changePeriod(option.value)}
+              className={chipButtonClass(period === option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+          {period === "custom" ? (
+            <>
+              <input
+                type="date"
+                value={periodFrom}
+                max={periodTo || undefined}
+                onChange={(e) => updateParams({ from: e.target.value })}
+                aria-label="Data inicial"
+                className={cn(input, "h-9 w-40")}
+              />
+              <span className="text-xs text-slate-500">até</span>
+              <input
+                type="date"
+                value={periodTo}
+                min={periodFrom || undefined}
+                onChange={(e) => updateParams({ to: e.target.value })}
+                aria-label="Data final"
+                className={cn(input, "h-9 w-40")}
+              />
+            </>
+          ) : null}
+        </div>
+
+        <button
+          type="button"
+          aria-pressed={onlyFailures}
+          onClick={toggleOnlyFailures}
+          title="Mostra só as tasks com erro, timeout ou parada forçada"
+          className={chipButtonClass(onlyFailures)}
+        >
+          Só falhas
+        </button>
       </FilterBar>
 
       <ActiveFilterChips chips={chips} />
 
       {tasksQuery.isLoading ? (
-        <TableSkeleton rows={8} columns={7} />
+        <TableSkeleton rows={8} columns={9} />
       ) : tasksQuery.isError ? (
         <div className="p-5">
           <QueryError
@@ -553,7 +713,52 @@ export function TasksPage() {
         />
       ) : (
         <>
-          <div className={table.wrap}>
+          <ul className="divide-y divide-slate-200/80 md:hidden" aria-label="Tasks">
+            {filteredItems.map((task) => {
+              const failed = !task.is_test && (task.status === "error" || task.status === "timeout");
+              return (
+                <li key={task.id} className={cn("relative flex items-start gap-2 px-4 py-3", failed && "bg-red-50/40")}>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        to={`/tasks/${task.id}`}
+                        aria-label={`Abrir task #${task.id}`}
+                        className="text-sm font-semibold tabular-nums text-slate-900 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-blue-500"
+                      >
+                        #{task.id}
+                      </Link>
+                      <StatusBadge status={task.status} />
+                      {task.is_test ? <span className={cn(badge, tone.neutral)}>teste</span> : null}
+                    </div>
+                    <p className="mt-1 truncate text-sm text-slate-800" title={automationLabel(task)}>
+                      {automationLabel(task)}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      <span className="tabular-nums">{formatTimeSmart(task.created_at)}</span>
+                      {task.execution_duration_seconds != null ? ` · ${formatDuration(task.execution_duration_seconds)}` : ""}
+                      {task.items_processed || task.items_failed ? (
+                        <>
+                          {" · itens "}
+                          <TaskItemsCell task={task} />
+                        </>
+                      ) : null}
+                    </p>
+                    {task.status === "waiting" && task.waiting_reason ? (
+                      <p className="mt-1 text-xs text-amber-700">{task.waiting_reason}</p>
+                    ) : null}
+                    {failed && task.final_message ? (
+                      <p className="mt-1 line-clamp-2 text-xs text-red-700">{task.final_message}</p>
+                    ) : null}
+                  </div>
+                  <div className="relative z-10 shrink-0">
+                    <ActionsMenu label={`Ações da task #${task.id}`} items={buildActions(task)} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className={cn(table.wrap, "hidden md:block")}>
             <table className={table.table}>
               <thead className={table.thead}>
                 <tr>
@@ -564,6 +769,7 @@ export function TasksPage() {
                   <th className={table.th}>Última atualização</th>
                   <th className={table.th}>Criada em</th>
                   <th className={table.th}>Duração</th>
+                  <th className={table.th}>Itens (ok/falha)</th>
                   <th className={table.th}>Mensagem final</th>
                   <th className={table.thRight}>Ações</th>
                 </tr>
@@ -578,7 +784,16 @@ export function TasksPage() {
                       className={cn(table.trClickable, failed && "bg-red-50/40 hover:bg-red-50/70")}
                       onClick={() => navigate(`/tasks/${task.id}`)}
                     >
-                      <td className={cn(table.tdMuted, "tabular-nums text-[13px]")}>#{task.id}</td>
+                      <td className={cn(table.tdMuted, "tabular-nums text-[13px]")}>
+                        <Link
+                          to={`/tasks/${task.id}`}
+                          aria-label={`Abrir task #${task.id}`}
+                          onClick={(event) => event.stopPropagation()}
+                          className="font-medium text-slate-700 hover:underline"
+                        >
+                          #{task.id}
+                        </Link>
+                      </td>
                       <td className={table.td}>
                         <StatusBadge status={task.status} />
                         {task.is_test && (
@@ -646,6 +861,9 @@ export function TasksPage() {
                       <td className={cn(table.tdMuted, "whitespace-nowrap tabular-nums")}>
                         {formatDuration(task.execution_duration_seconds)}
                       </td>
+                      <td className={cn(table.tdMuted, "whitespace-nowrap")}>
+                        <TaskItemsCell task={task} />
+                      </td>
                       <td className={table.tdMuted}>
                         <span className={cn(table.truncate, failed && "text-red-700")} title={task.final_message || undefined}>
                           {task.final_message || EMPTY}
@@ -680,7 +898,7 @@ export function TasksPage() {
       <ConfirmDialog
         open={pendingAction?.kind === "request-stop"}
         title={`Parar a task #${pendingAction?.task.id} com segurança?`}
-        description="O robô recebe o pedido e encerra no próximo ponto seguro. Pode levar alguns minutos."
+        description={<SafeStopDescription reserved={reservedItems} />}
         confirmLabel="Parar com segurança"
         cancelLabel="Voltar"
         isPending={requestStopMutation.isPending}
@@ -691,7 +909,7 @@ export function TasksPage() {
       <ConfirmDialog
         open={pendingAction?.kind === "force-stop"}
         title={`Parada forçada da task #${pendingAction?.task.id}`}
-        description="O processo é interrompido na hora, sem esperar o robô terminar o que estava fazendo. Itens em andamento podem ficar pela metade. Use só quando a parada segura não funcionou."
+        description={<ForceStopDescription reserved={reservedItems} />}
         confirmLabel="Forçar parada"
         cancelLabel="Voltar"
         tone="danger"

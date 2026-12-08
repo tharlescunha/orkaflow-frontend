@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { RefreshIndicator } from "@/components/common/refresh-indicator";
 import { Skeleton, TableSkeleton } from "@/components/common/skeleton";
 import { StatusBadge } from "@/components/common/status-badge";
+import { ProtectionsCard } from "@/components/common/ops-cards";
 import { useSystemHealth } from "@/hooks/use-system-health";
 import {
   getDashboardBots,
@@ -141,6 +142,8 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-5">
+      {/* Só aparece quando o sistema pausou uma automação ou máquina sozinho. */}
+      <ProtectionsCard />
       <section className={card}>
         <PageHeader
           title="Dashboard operacional"

@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, Eye, ListChecks } from "lucide-react";
 
 import { ActionsMenu } from "@/components/common/actions-menu";
@@ -50,6 +50,15 @@ type ErrorCategoryOption = "" | "business" | "application" | "system" | "validat
 type SourceOption = "" | "worker" | "bot" | "orchestrator" | "system" | "api";
 
 type RetryableOption = "" | "true" | "false";
+
+const CATEGORY_VALUES: ErrorCategoryOption[] = ["business", "application", "system", "validation", "integration", "security"];
+const SOURCE_VALUES: SourceOption[] = ["worker", "bot", "orchestrator", "system", "api"];
+const RETRYABLE_VALUES: RetryableOption[] = ["true", "false"];
+
+// Valor vindo da URL só vale se estiver na lista; link com valor inventado vira "sem filtro".
+function pickOption<T extends string>(value: string | null, allowed: T[]): T | "" {
+  return value !== null && (allowed as string[]).includes(value) ? (value as T) : "";
+}
 
 const CATEGORY_LABEL: Record<string, string> = {
   business: "Negócio",
@@ -116,13 +125,33 @@ function automationLabel(item: TaskErrorRichListItem) {
 export function TaskErrorsPage() {
   const navigate = useNavigate();
 
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [automationFilter, setAutomationFilter] = useState("");
-  const [errorTypeFilter, setErrorTypeFilter] = useState("");
-  const [errorCategoryFilter, setErrorCategoryFilter] = useState<ErrorCategoryOption>("");
-  const [sourceFilter, setSourceFilter] = useState<SourceOption>("");
-  const [retryableFilter, setRetryableFilter] = useState<RetryableOption>("");
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Os filtros vivem na URL: o link é compartilhável e o filtro sobrevive ao voltar do detalhe do erro.
+  const page = Math.max(1, Number(searchParams.get("page")) || 1);
+  const search = searchParams.get("q") ?? "";
+  const rawAutomation = searchParams.get("automation") ?? "";
+  const automationFilter = /^\d+$/.test(rawAutomation) ? rawAutomation : "";
+  const errorTypeFilter = searchParams.get("type") ?? "";
+  const errorCategoryFilter = pickOption(searchParams.get("category"), CATEGORY_VALUES);
+  const sourceFilter = pickOption(searchParams.get("source"), SOURCE_VALUES);
+  const retryableFilter = pickOption(searchParams.get("retry"), RETRYABLE_VALUES);
+
+  // Qualquer filtro novo volta para a primeira página (no handler, não em efeito).
+  function updateParams(changes: Record<string, string | null>, resetPage = true) {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        Object.entries(changes).forEach(([key, value]) => {
+          if (value === null || value === "") next.delete(key);
+          else next.set(key, value);
+        });
+        if (resetPage) next.delete("page");
+        return next;
+      },
+      { replace: true }
+    );
+  }
 
   const skip = (page - 1) * PAGE_SIZE;
   const searchText = search.trim();
@@ -179,45 +208,36 @@ export function TaskErrorsPage() {
 
   const selectedAutomationName = automationOptions.find((option) => String(option.value) === automationFilter)?.label;
 
-  // Qualquer filtro novo volta para a primeira página (no handler, não em efeito).
   function changeSearch(value: string) {
-    setSearch(value);
-    setPage(1);
+    updateParams({ q: value });
   }
 
   function changeAutomation(value: string) {
-    setAutomationFilter(value);
-    setPage(1);
+    updateParams({ automation: value });
   }
 
   function changeErrorType(value: string) {
-    setErrorTypeFilter(value);
-    setPage(1);
+    updateParams({ type: value });
   }
 
   function changeCategory(value: ErrorCategoryOption) {
-    setErrorCategoryFilter(value);
-    setPage(1);
+    updateParams({ category: value });
   }
 
   function changeSource(value: SourceOption) {
-    setSourceFilter(value);
-    setPage(1);
+    updateParams({ source: value });
   }
 
   function changeRetryable(value: RetryableOption) {
-    setRetryableFilter(value);
-    setPage(1);
+    updateParams({ retry: value });
+  }
+
+  function setPage(next: number) {
+    updateParams({ page: next <= 1 ? null : String(next) }, false);
   }
 
   function clearFilters() {
-    setSearch("");
-    setAutomationFilter("");
-    setErrorTypeFilter("");
-    setErrorCategoryFilter("");
-    setSourceFilter("");
-    setRetryableFilter("");
-    setPage(1);
+    updateParams({ q: null, automation: null, type: null, category: null, source: null, retry: null });
   }
 
   const hasActiveFilters =
@@ -356,7 +376,48 @@ export function TaskErrorsPage() {
         />
       ) : (
         <>
-          <div className={table.wrap}>
+          <ul className="divide-y divide-slate-200/80 md:hidden" aria-label="Erros">
+            {items.map((item) => (
+              <li key={item.id} className="relative flex items-start gap-2 px-4 py-3">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600">
+                  <AlertTriangle className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <Link
+                    to={`/errors/${item.id}`}
+                    aria-label={`Abrir erro #${item.id}`}
+                    className="font-semibold text-slate-950 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-blue-500"
+                  >
+                    {item.error_type || "Erro sem tipo"}
+                  </Link>
+                  <p className="mt-0.5 line-clamp-2 break-words text-sm text-slate-700">{item.message || EMPTY}</p>
+                  <p className="mt-1 truncate text-xs text-slate-600" title={automationLabel(item)}>
+                    {automationLabel(item)}
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                    <span>#{item.id}</span>
+                    <span>Task #{item.task_id}</span>
+                    <span className="tabular-nums">{formatTimeSmart(item.created_at)}</span>
+                    <span className={cn(badge, getCategoryTone(item.error_category))}>{getCategoryLabel(item.error_category)}</span>
+                    <span className={cn(badge, item.is_retryable ? tone.info : tone.warning)}>
+                      {item.is_retryable ? "Reprocessável" : "Sem retry"}
+                    </span>
+                  </div>
+                </div>
+                <div className="relative z-10 shrink-0">
+                  <ActionsMenu
+                    label={`Ações do erro #${item.id}`}
+                    items={[
+                      { label: "Ver detalhes", icon: Eye, onSelect: () => navigate(`/errors/${item.id}`) },
+                      { label: `Ver task #${item.task_id}`, icon: ListChecks, onSelect: () => navigate(`/tasks/${item.task_id}`) },
+                    ]}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <div className={cn(table.wrap, "hidden md:block")}>
             <table className={table.table}>
               <thead className={table.thead}>
                 <tr>
@@ -378,7 +439,14 @@ export function TaskErrorsPage() {
                           <AlertTriangle className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
-                          <p className="font-semibold text-slate-950">{item.error_type || "Erro sem tipo"}</p>
+                          <Link
+                            to={`/errors/${item.id}`}
+                            aria-label={`Abrir erro #${item.id}`}
+                            onClick={(event) => event.stopPropagation()}
+                            className="font-semibold text-slate-950 hover:underline"
+                          >
+                            {item.error_type || "Erro sem tipo"}
+                          </Link>
                           <p className="mt-0.5 line-clamp-2 break-words text-sm text-slate-700" title={item.message || undefined}>
                             {item.message || EMPTY}
                           </p>

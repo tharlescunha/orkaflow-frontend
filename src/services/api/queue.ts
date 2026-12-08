@@ -16,15 +16,41 @@ export type QueueItemRead = {
 export type QueueListResponse = {
   automation_id: number;
   counts: Record<QueueStatus, number>;
+  /** itens que batem com os filtros (situação e referência): base da paginação */
+  total?: number;
   items: QueueItemRead[];
 };
 
 export type QueueItemInput = { ref: string; payload?: Record<string, unknown> | null };
 
-export async function listQueue(automationId: number, status?: QueueStatus, limit = 300) {
+export type QueueBulkResponse = {
+  automation_id: number;
+  affected: number;
+  skipped: number;
+  truncated: boolean;
+};
+
+export async function listQueue(
+  automationId: number,
+  status?: QueueStatus,
+  limit = 300,
+  options?: { ref?: string; offset?: number },
+) {
   const response = await api.get<QueueListResponse>(`/api/v1/automations/${automationId}/queue`, {
-    params: { status, limit },
+    params: { status, limit, ref: options?.ref || undefined, offset: options?.offset || undefined },
   });
+  return response.data;
+}
+
+/** Recoloca na fila todos os itens com erro (até 5000 por chamada). */
+export async function retryAllQueueErrors(automationId: number) {
+  const response = await api.post<QueueBulkResponse>(`/api/v1/automations/${automationId}/queue/retry-errors`);
+  return response.data;
+}
+
+/** Retira da fila todos os itens pendentes. */
+export async function cancelAllQueuePending(automationId: number) {
+  const response = await api.post<QueueBulkResponse>(`/api/v1/automations/${automationId}/queue/cancel-pending`);
   return response.data;
 }
 

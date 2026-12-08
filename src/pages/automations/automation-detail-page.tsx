@@ -26,6 +26,8 @@ import {
   unlinkRunnerFromAutomation,
   type AutomationRunnerRead,
 } from "@/services/api/automations";
+import { listInputTriggers } from "@/services/api/input-triggers";
+import { listQueue } from "@/services/api/queue";
 import { listRunners, type RunnerRead } from "@/services/api/runners";
 import { createTask } from "@/services/api/tasks";
 import { toast } from "@/store/toast-store";
@@ -131,6 +133,26 @@ export function AutomationDetailPage() {
     },
   });
 
+  // Contadores dos botões Fila e Gatilhos. Informação de apoio: se falhar (ex.: gatilhos são só para administrador), o botão fica sem número.
+  const queueCountsQuery = useQuery({
+    queryKey: ["automation-queue-counts", automationId],
+    queryFn: () => listQueue(automationId, undefined, 1),
+    enabled: Number.isFinite(automationId) && automationId > 0,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+    retry: false,
+  });
+  const triggersCountQuery = useQuery({
+    queryKey: ["input-triggers", automationId],
+    queryFn: () => listInputTriggers(automationId),
+    enabled: Number.isFinite(automationId) && automationId > 0,
+    retry: false,
+  });
+  const queueCounts = queueCountsQuery.data?.counts;
+  const queueOpen = queueCounts ? queueCounts.pending + queueCounts.processing : null;
+  const queueErrors = queueCounts ? queueCounts.business_error + queueCounts.system_error : 0;
+  const activeTriggers = triggersCountQuery.data ? triggersCountQuery.data.filter((trigger) => trigger.active).length : null;
+
   const linkedRunners = useMemo(() => linkedRunnersQuery.data ?? [], [linkedRunnersQuery.data]);
 
   const availableRunners = useMemo(() => {
@@ -197,6 +219,15 @@ export function AutomationDetailPage() {
               >
                 <ListOrdered className="h-4 w-4" />
                 Fila de entrada
+                {queueOpen !== null ? (
+                  <span
+                    className={cn(badge, queueErrors > 0 ? tone.danger : tone.neutral)}
+                    title={`${queueOpen} pendente(s) ou em andamento${queueErrors > 0 ? `, ${queueErrors} com erro` : ""}`}
+                  >
+                    {queueOpen}
+                    {queueErrors > 0 ? ` · ${queueErrors} erro(s)` : ""}
+                  </span>
+                ) : null}
               </button>
               <button
                 type="button"
@@ -205,6 +236,11 @@ export function AutomationDetailPage() {
               >
                 <Inbox className="h-4 w-4" />
                 Gatilhos de entrada
+                {activeTriggers !== null ? (
+                  <span className={cn(badge, tone.neutral)} title={`${activeTriggers} gatilho(s) ativo(s)`}>
+                    {activeTriggers}
+                  </span>
+                ) : null}
               </button>
               <button
                 type="button"

@@ -21,6 +21,11 @@ export type AutomationRead = {
   default_runtime_parameters_json?: Record<string, unknown> | null;
   // Credenciais inválidas usadas pela automação (saúde de credenciais).
   credential_alerts?: CredentialAlert[];
+  // Fila de entrada (pendentes / com erro) e disjuntor aberto ("pausada pelo sistema").
+  queue_pending?: number;
+  queue_errors?: number;
+  paused_by_system?: boolean;
+  paused_reason?: string | null;
   created_at: string;
   updated_at?: string | null;
 };

@@ -52,6 +52,8 @@ export type RunnerHealthInfo = {
   optional_flags: string[];
   worker_started_at: string | null;
   reported_at: string;
+  // Troca do token pedida e ainda não feita pelo worker (servidor antigo não manda: fica indefinido).
+  token_rotation_pending?: boolean;
 };
 
 export async function getOpsStatus() {

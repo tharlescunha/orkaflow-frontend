@@ -5,6 +5,7 @@ import { listTasks, type TaskListItem } from "@/services/api/tasks";
 import { listTaskErrors } from "@/services/api/task-errors";
 import { getDatabaseAlerts, type DatabaseAlert } from "@/services/api/dbstatus";
 import { useOpsStatus } from "@/hooks/use-ops-status";
+import { getRunnerHealthInfos } from "@/services/api/ops";
 import {
   STUCK_TASK_MINUTES,
   describeRunnerProblem,
@@ -39,6 +40,8 @@ export type OpsProblem = {
   key: string;
   label: string;
   to: string;
+  // true: a dispensa vale até surgir um problema novo (não volta de hora em hora).
+  lasting?: boolean;
 };
 
 export type SystemHealth = {
@@ -99,6 +102,20 @@ export function useSystemHealth(): SystemHealth {
     },
   });
 
+  // Disco baixo e troca de token pendente (mesma chave do cartão "Saúde da máquina": uma só chamada para todas as máquinas).
+  const runnerInfoQuery = useQuery({
+    queryKey: ["ops", "runner-health"],
+    queryFn: getRunnerHealthInfos,
+    retry: false,
+    staleTime: 30_000,
+    refetchIntervalInBackground: false,
+    refetchInterval: (query) => {
+      const status = (query.state.error as { response?: { status?: number } } | null)?.response?.status;
+      return status && DB_ALERT_STOP_STATUSES.includes(status) ? false : DB_ALERT_POLL_MS;
+    },
+  });
+  const runnerInfos = runnerInfoQuery.data;
+
   // Serviços em segundo plano e versão do banco (servidor antigo responde 404: para de perguntar).
   const opsQuery = useOpsStatus();
   const opsData = opsQuery.data;
@@ -152,6 +169,41 @@ export function useSystemHealth(): SystemHealth {
       opsProblems.push({ key: "schema", label: "O banco está com migrações pendentes", to: "/status/database" });
     }
 
+    // Proteções abertas: a chave inclui quando abriu; se liberar e abrir de novo, o aviso volta.
+    for (const item of opsData?.protections?.open ?? []) {
+      const isBreaker = item.kind === "breaker";
+      opsProblems.push({
+        key: `protecao:${item.kind}:${item.target_id}:${item.opened_at}`,
+        label: isBreaker
+          ? `Automação ${item.target_name} pausada pelo sistema`
+          : `Máquina ${item.target_name} em quarentena`,
+        to: "/errors",
+        lasting: true,
+      });
+    }
+
+    const runnerNames = new Map((runners ?? []).map((runner) => [runner.id, runner.label || runner.name]));
+    for (const info of runnerInfos ?? []) {
+      const name = runnerNames.get(info.runner_id);
+      if (name === undefined) continue; // máquina removida ou fora da lista
+      if (info.disk_low) {
+        opsProblems.push({
+          key: `disco:${info.runner_id}`,
+          label: `Pouco espaço em disco na máquina ${name}`,
+          to: `/runners/${info.runner_id}`,
+          lasting: true,
+        });
+      }
+      if (info.token_rotation_pending) {
+        opsProblems.push({
+          key: `token:${info.runner_id}`,
+          label: `Troca de token pendente na máquina ${name}`,
+          to: `/runners/${info.runner_id}`,
+          lasting: true,
+        });
+      }
+    }
+
     return {
       opsProblems,
       failedTasks,
@@ -169,6 +221,7 @@ export function useSystemHealth(): SystemHealth {
     pendingItems,
     problemDatabases,
     opsData,
+    runnerInfos,
     dataUpdatedAt,
     errorsQuery.data?.total,
     runnersQuery.isLoading,
