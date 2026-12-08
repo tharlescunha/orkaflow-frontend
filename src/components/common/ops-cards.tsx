@@ -41,7 +41,7 @@ export function GroupedErrorsCard() {
             </select>
           </label>
           {query.isLoading && <p className="text-sm text-slate-500">Agrupando...</p>}
-          {query.isError && <p className="text-sm text-slate-500">Não foi possível agrupar os erros (o servidor pode ainda não ter esta função).</p>}
+          {query.isError && <p className="text-sm text-slate-500">Não foi possível agrupar os erros agora. Tente de novo mais tarde.</p>}
           {query.data && query.data.groups.length === 0 && <p className="text-sm text-slate-500">Nenhum erro no período.</p>}
           {query.data && query.data.groups.length > 0 && (
             <ul className="divide-y divide-slate-100">
@@ -72,8 +72,11 @@ export function GroupedErrorsCard() {
 }
 
 function protectionText(item: Protection) {
-  const what = item.kind === "breaker" ? `Disjuntor da automação ${item.target_name}` : `Máquina ${item.target_name} em quarentena`;
-  return item.state === "half" ? `${what} (testando uma nova tentativa)` : what;
+  const what =
+    item.kind === "breaker"
+      ? `Automação ${item.target_name} pausada pelo sistema (disjuntor): falhou várias vezes seguidas por problema técnico`
+      : `Máquina ${item.target_name} em quarentena: falhou em várias execuções e saiu da fila por um tempo`;
+  return item.state === "half" ? `${what}. Testando uma nova tentativa: a próxima task decide se volta ao normal` : what;
 }
 
 // Disjuntores e quarentenas que o sistema abriu sozinho; o administrador libera na hora.
@@ -99,6 +102,9 @@ export function ProtectionsCard() {
           <ShieldAlert className="h-4 w-4 text-amber-600" /> Proteções automáticas abertas
         </h2>
       </div>
+      <p className="px-5 pt-3 text-xs text-slate-500">
+        O sistema bloqueou sozinho para não repetir falhas. Libere só depois de corrigir a causa.
+      </p>
       <ul className="divide-y divide-slate-100 px-5 pb-3">
         {items.map((item) => (
           <li key={`${item.kind}:${item.target_id}`} className="flex flex-wrap items-center gap-3 py-2 text-sm">
@@ -113,7 +119,7 @@ export function ProtectionsCard() {
               className={btn.secondary}
               disabled={release.isPending}
               onClick={() => {
-                if (window.confirm("Liberar agora? A automação/máquina volta a receber tasks.")) release.mutate(item);
+                if (window.confirm(`Liberar agora? ${item.kind === "breaker" ? "A automação" : "A máquina"} ${item.target_name} volta a receber tasks.`)) release.mutate(item);
               }}
             >
               Liberar

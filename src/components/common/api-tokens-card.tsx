@@ -123,8 +123,8 @@ export function ApiTokensCard({ userId, userName, onCreated, hideGuideLink }: Ap
       <div className="space-y-4 p-4">
         <p className="text-sm text-slate-500">
           {userId
-            ? `Tokens para ${userName ?? "este usuário"} usar o MCP do OrkaFlow numa IA (Claude, Cursor...) ou chamar a API. O token tem as mesmas permissões do usuário.`
-            : "Use o token para conectar o MCP do OrkaFlow numa IA (Claude, Cursor...) ou chamar a API em scripts. Ele tem as mesmas permissões que você."}{" "}
+            ? `Tokens para ${userName ?? "este usuário"} usar o MCP do OrkaFlow numa IA (Claude, Cursor...) ou chamar a API. O token pode ter a permissão do usuário ou menos, conforme o alcance escolhido.`
+            : "Use o token para conectar o MCP do OrkaFlow numa IA (Claude, Cursor...) ou chamar a API em scripts. Ele pode ter a sua permissão ou menos, conforme o alcance escolhido."}{" "}
           {!hideGuideLink && (
             <Link to="/integration/mcp" className="font-medium text-slate-900 underline underline-offset-2">
               Ver como configurar

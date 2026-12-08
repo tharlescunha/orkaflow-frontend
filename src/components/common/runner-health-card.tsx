@@ -63,7 +63,7 @@ export function RunnerHealthCard({ runnerId }: { runnerId: number }) {
             title="Gera um token novo para esta máquina; o antigo expira em 15 min depois do uso do novo"
           >
             {rotateMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
-            {rotation.pending ? "Troca pedida" : "Girar token"}
+            {rotation.pending ? "Troca pedida" : "Trocar token da máquina"}
           </button>
         )}
       </div>
