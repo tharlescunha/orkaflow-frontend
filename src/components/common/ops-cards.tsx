@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, ShieldAlert } from "lucide-react";
-import { getGroupedErrors, getOpsStatus, releaseProtection, type Protection } from "@/services/api/ops";
+import { getGroupedErrors, releaseProtection, type Protection } from "@/services/api/ops";
+import { useOpsStatus } from "@/hooks/use-ops-status";
 import { withApiDetail } from "@/lib/api-error";
 import { formatDateTime } from "@/lib/format";
 import { badge, btn, card, cardBody, cardHeader, cardTitle, select, tone } from "@/lib/ui";
@@ -78,7 +79,7 @@ function protectionText(item: Protection) {
 // Disjuntores e quarentenas que o sistema abriu sozinho; o administrador libera na hora.
 export function ProtectionsCard() {
   const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: ["ops", "status"], queryFn: getOpsStatus, retry: false, refetchInterval: 60_000 });
+  const query = useOpsStatus();
   const release = useMutation({
     mutationFn: (item: Protection) => releaseProtection(item.kind, item.target_id),
     onSuccess: async () => {

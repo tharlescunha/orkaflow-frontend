@@ -68,7 +68,9 @@ export function RunnerHealthCard({ runnerId }: { runnerId: number }) {
         )}
       </div>
       <div className={cardBody}>
-        {!info ? (
+        {healthQuery.isLoading ? (
+          <p className="text-sm text-slate-500">Carregando...</p>
+        ) : !info ? (
           <p className="text-sm text-slate-500">
             Esta máquina ainda não informou disco e recursos. Aparece depois que o worker atualizado enviar o próximo sinal.
           </p>

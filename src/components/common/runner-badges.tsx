@@ -8,7 +8,7 @@ type RunnerLike = {
   running_tasks_count?: number;
 };
 
-const base = "inline-flex items-center border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide";
+const base = "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide";
 
 export function RunnerHeartbeatText({ runner }: { runner: RunnerLike }) {
   const health = getRunnerHealth(runner);
@@ -34,9 +34,12 @@ export function RunnerHeartbeatText({ runner }: { runner: RunnerLike }) {
 export function RunnerBadges({
   runner,
   showConcurrency = true,
+  showNoSignal = true,
 }: {
   runner: RunnerLike;
   showConcurrency?: boolean;
+  // Cartões e tabelas já mostram o status "Sem sinal" ao lado: repetir só polui.
+  showNoSignal?: boolean;
 }) {
   const health = getRunnerHealth(runner);
   const running = runner.running_tasks_count;
@@ -54,14 +57,14 @@ export function RunnerBadges({
         </span>
       ) : null}
 
-      {health.noSignal ? (
+      {showNoSignal && health.noSignal ? (
         <span className={`${base} border-red-300 bg-red-100 text-red-800`}>Sem sinal</span>
       ) : null}
 
       {showConcurrency && running !== undefined ? (
-        <span className={`${base} border-slate-300 bg-slate-50 text-slate-700 normal-case`}>
-          {running} em execução
-          {max ? ` / até ${max} background + 1 foreground` : ""}
+        <span className="text-xs text-slate-600">
+          <strong className="font-semibold text-slate-800">{running}</strong> em execução
+          {max ? ` · até ${max} background + 1 foreground` : ""}
         </span>
       ) : null}
     </div>

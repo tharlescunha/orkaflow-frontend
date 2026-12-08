@@ -4,7 +4,7 @@ import { listRunners, type RunnerRead } from "@/services/api/runners";
 import { listTasks, type TaskListItem } from "@/services/api/tasks";
 import { listTaskErrors } from "@/services/api/task-errors";
 import { getDatabaseAlerts, type DatabaseAlert } from "@/services/api/dbstatus";
-import { getOpsStatus } from "@/services/api/ops";
+import { useOpsStatus } from "@/hooks/use-ops-status";
 import {
   STUCK_TASK_MINUTES,
   describeRunnerProblem,
@@ -100,17 +100,7 @@ export function useSystemHealth(): SystemHealth {
   });
 
   // Serviços em segundo plano e versão do banco (servidor antigo responde 404: para de perguntar).
-  const opsQuery = useQuery({
-    queryKey: ["ops", "status"],
-    queryFn: getOpsStatus,
-    retry: false,
-    staleTime: 30_000,
-    refetchIntervalInBackground: false,
-    refetchInterval: (query) => {
-      const status = (query.state.error as { response?: { status?: number } } | null)?.response?.status;
-      return status && DB_ALERT_STOP_STATUSES.includes(status) ? false : DB_ALERT_POLL_MS;
-    },
-  });
+  const opsQuery = useOpsStatus();
   const opsData = opsQuery.data;
 
   const runners = runnersQuery.data;
@@ -151,8 +141,11 @@ export function useSystemHealth(): SystemHealth {
 
     const opsProblems: OpsProblem[] = [];
     for (const [name, info] of Object.entries(opsData?.background ?? {})) {
-      if (info.status === "stale") {
-        opsProblems.push({ key: `servico:${name}`, label: `Serviço "${name}" parou de dar sinal`, to: "/status/database" });
+      // Linha antiga de um serviço que não existe mais (mais de 1 dia sem sinal) não é alerta.
+      const recent = info.age_seconds == null || info.age_seconds < 24 * 3600;
+      if (info.status === "stale" && recent) {
+        // A chave inclui o último sinal bom: se o serviço voltar e parar de novo, o aviso reaparece mesmo dispensado antes.
+        opsProblems.push({ key: `servico:${name}:${info.last_ok_at ?? ""}`, label: `Serviço "${name}" parou de dar sinal`, to: "/status/database" });
       }
     }
     if (opsData?.schema.status === "behind") {

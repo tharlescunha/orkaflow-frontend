@@ -258,7 +258,7 @@ export function RunnerConfigsPage() {
                         {getRunnerHealth(runner).noSignal ? "SEM SINAL" : formatRunnerStatus(runner.status)}
                       </span>
                       <div className="mt-1.5">
-                        <RunnerBadges runner={runner} showConcurrency={false} />
+                        <RunnerBadges runner={runner} showConcurrency={false} showNoSignal={false} />
                       </div>
                     </td>
 
