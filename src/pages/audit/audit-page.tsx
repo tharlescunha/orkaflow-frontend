@@ -107,7 +107,7 @@ function isoDay(offsetDays: number) {
 
 function describe(event: AuditEvent) {
   if (event.source === "login") return "Tentativa de entrada";
-  const target = `${entityName(event.entity)}${event.entity_id != null ? ` #${event.entity_id}` : ""}`;
+  const target = `${entityName(event.entity)}${event.entity_id != null ? ` #${event.entity_id}` : ""}${event.entity_label ? ` "${event.entity_label}"` : ""}`;
   if (event.method === "GET") {
     if (event.path.endsWith("/reveal")) return `Revelou a senha de ${target}`;
     return `Consultou dado sigiloso (${target})`;
@@ -361,7 +361,11 @@ export function AuditPage() {
                           <td colSpan={5} className="px-4 py-3 text-xs text-slate-600">
                             <p className="text-sm font-medium text-slate-800">{sentence(event)}</p>
                             {event.method === "DELETE" && (
-                              <p className="mt-1">Item apagado: o sistema guarda só o número (#{event.entity_id ?? "?"}), não o nome.</p>
+                              <p className="mt-1">
+                                {event.entity_label
+                                  ? `Item apagado: "${event.entity_label}" (#${event.entity_id ?? "?"}).`
+                                  : `Item apagado: só o número (#${event.entity_id ?? "?"}) foi guardado; o nome não está disponível para este tipo de item.`}
+                              </p>
                             )}
                             <p className="mt-2 font-medium text-slate-700">Dados enviados</p>
                             <p className="text-slate-500">Valores protegidos (senhas, tokens, chaves) aparecem como *** e não são guardados.</p>

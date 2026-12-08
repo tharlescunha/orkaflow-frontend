@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertOctagon, ChevronDown, ChevronUp, Clock, Database, ServerOff, X } from "lucide-react";
 import { useSystemHealth } from "@/hooks/use-system-health";
@@ -32,6 +32,12 @@ export function SystemHealthBanner() {
   const { failedTasks, problemRunners, problemDatabases, stuckTasks, opsProblems, total } = useSystemHealth();
   const [expanded, setExpanded] = useState(false);
   const [dismissed, setDismissed] = useState<Set<string>>(readDismissed);
+  // Hora atual (em blocos de 1 h), atualizada a cada minuto: é ela que faz o aviso de serviço parado voltar.
+  const [hourBucket, setHourBucket] = useState(() => Math.floor(Date.now() / 3_600_000));
+  useEffect(() => {
+    const timer = setInterval(() => setHourBucket(Math.floor(Date.now() / 3_600_000)), 60_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const currentKeys = useMemo(
     () => [
@@ -39,9 +45,10 @@ export function SystemHealthBanner() {
       ...problemRunners.map(({ runner, reason }) => `runner:${runner.id}:${reason}`),
       ...problemDatabases.map((db) => `banco:${db.server}/${db.name}:${db.reasons.join("|")}`),
       ...stuckTasks.map(({ task }) => `parada:${task.id}`),
-      ...opsProblems.map((problem) => problem.key),
+      // Serviço parado/banco atrasado: o "Dispensar" vale por 1 hora e o aviso volta.
+      ...opsProblems.map((problem) => `${problem.key}@${hourBucket}`),
     ],
-    [failedTasks, problemRunners, problemDatabases, stuckTasks, opsProblems],
+    [failedTasks, problemRunners, problemDatabases, stuckTasks, opsProblems, hourBucket],
   );
 
   const hasNew = currentKeys.some((key) => !dismissed.has(key));

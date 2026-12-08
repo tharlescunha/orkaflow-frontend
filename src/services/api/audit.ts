@@ -13,6 +13,7 @@ export type AuditEvent = {
   path: string;
   entity: string | null;
   entity_id: number | null;
+  entity_label: string | null;
   action: string | null;
   status_code: number | null;
   ip: string | null;
