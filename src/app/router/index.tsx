@@ -60,6 +60,7 @@ import { CredentialEditPage } from "../../pages/credentials/credential-edit-page
 
 import { UsersPage } from "../../pages/users/users-page";
 import { NotificationsPage } from "../../pages/notifications/notifications-page";
+import { AuditPage } from "../../pages/audit/audit-page";
 import { EventsPage } from "../../pages/events/events-page";
 import { EventFormPage } from "../../pages/events/event-form-page";
 import { UserCreatePage } from "../../pages/users/user-create-page";
@@ -167,6 +168,7 @@ export const router = createBrowserRouter([
       { path: "credentials/:credentialId", element: <CredentialDetailPage /> },
       { path: "credentials/:credentialId/edit", element: <CredentialEditPage /> },
 
+      { path: "audit", element: <AuditPage /> },
       { path: "users", element: <UsersPage /> },
       { path: "notifications", element: <NotificationsPage /> },
       { path: "events", element: <EventsPage /> },

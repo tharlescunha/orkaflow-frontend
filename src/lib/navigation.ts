@@ -117,6 +117,7 @@ export const NAV_GROUPS: NavGroup[] = [
         keywords: "versão versões novidades changelog melhorias correções o que mudou",
       },
       { label: "Usuários", to: "/users", icon: Users },
+      { label: "Auditoria", to: "/audit", icon: ScrollText, keywords: "log quem fez histórico alterações rastro mcp token" },
       { label: "Configurações", to: "/settings", icon: SlidersHorizontal, keywords: "ambientes git token devops github works worker versão atualizar" },
       { label: "Perfil", to: "/profile", icon: UserCircle2, keywords: "minha conta senha" },
     ],
