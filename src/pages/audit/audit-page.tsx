@@ -42,6 +42,10 @@ function dayBoundary(value: string | undefined, end: boolean) {
 }
 
 function describe(event: AuditEvent) {
+  if (event.method === "GET") {
+    if (event.path.endsWith("/reveal")) return `Revelou senha · ${event.entity ?? ""} #${event.entity_id ?? ""}`;
+    return `Consultou dado sigiloso · ${event.path}`;
+  }
   const action = event.action ? (ACTION_LABEL[event.action] ?? event.action) : event.method;
   const target = [event.entity, event.entity_id != null ? `#${event.entity_id}` : null].filter(Boolean).join(" ");
   return `${action}${target ? ` · ${target}` : ""}`;
@@ -133,6 +137,7 @@ export function AuditPage() {
           <option value="PUT">Alterar (PUT)</option>
           <option value="PATCH">Alterar (PATCH)</option>
           <option value="DELETE">Apagar</option>
+          <option value="GET">Consulta sigilosa (revelar senha)</option>
         </select>
         <input
           value={filters.entity ?? ""}
