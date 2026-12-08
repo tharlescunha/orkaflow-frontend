@@ -45,13 +45,14 @@ type AutomationLike = {
   active?: boolean;
 };
 
-type ErrorCategoryOption = "" | "business" | "application" | "system" | "validation" | "integration" | "security";
+type ErrorCategoryOption = "" | "technical" | "business" | "timeout" | "lock" | "validation" | "dependency" | "network";
 
 type SourceOption = "" | "worker" | "bot" | "orchestrator" | "system" | "api";
 
 type RetryableOption = "" | "true" | "false";
 
-const CATEGORY_VALUES: ErrorCategoryOption[] = ["business", "application", "system", "validation", "integration", "security"];
+// Categorias que o backend realmente grava (app/domain/enums.py: ErrorCategory).
+const CATEGORY_VALUES: ErrorCategoryOption[] = ["technical", "business", "timeout", "lock", "validation", "dependency", "network"];
 const SOURCE_VALUES: SourceOption[] = ["worker", "bot", "orchestrator", "system", "api"];
 const RETRYABLE_VALUES: RetryableOption[] = ["true", "false"];
 
@@ -61,6 +62,11 @@ function pickOption<T extends string>(value: string | null, allowed: T[]): T | "
 }
 
 const CATEGORY_LABEL: Record<string, string> = {
+  technical: "Técnico",
+  timeout: "Tempo esgotado",
+  lock: "Bloqueio",
+  dependency: "Dependência",
+  network: "Rede",
   business: "Negócio",
   application: "Aplicação",
   system: "Sistema",
@@ -91,6 +97,11 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const CATEGORY_TONE: Record<string, string> = {
+  technical: tone.danger,
+  timeout: tone.warning,
+  lock: tone.warning,
+  dependency: tone.info,
+  network: tone.info,
   validation: tone.warning,
   integration: tone.info,
   security: "border-fuchsia-200 bg-fuchsia-50 text-fuchsia-700",
@@ -319,12 +330,13 @@ export function TaskErrorsPage() {
           className={cn(select, "w-full sm:w-44")}
         >
           <option value="">Todas as categorias</option>
+          <option value="technical">Técnico</option>
           <option value="business">Negócio</option>
-          <option value="application">Aplicação</option>
-          <option value="system">Sistema</option>
+          <option value="timeout">Tempo esgotado</option>
+          <option value="lock">Bloqueio</option>
           <option value="validation">Validação</option>
-          <option value="integration">Integração</option>
-          <option value="security">Segurança</option>
+          <option value="dependency">Dependência</option>
+          <option value="network">Rede</option>
         </select>
 
         <select

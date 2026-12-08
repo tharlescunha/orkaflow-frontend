@@ -14,6 +14,11 @@ import { getTaskError } from "@/services/api/task-errors";
 import { toast } from "@/store/toast-store";
 
 const CATEGORY_LABEL: Record<string, string> = {
+  technical: "Técnico",
+  timeout: "Tempo esgotado",
+  lock: "Bloqueio",
+  dependency: "Dependência",
+  network: "Rede",
   business: "Negócio",
   application: "Aplicação",
   system: "Sistema",
@@ -44,6 +49,11 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const CATEGORY_TONE: Record<string, string> = {
+  technical: tone.danger,
+  timeout: tone.warning,
+  lock: tone.warning,
+  dependency: tone.info,
+  network: tone.info,
   validation: tone.warning,
   integration: tone.info,
   security: "border-fuchsia-200 bg-fuchsia-50 text-fuchsia-700",

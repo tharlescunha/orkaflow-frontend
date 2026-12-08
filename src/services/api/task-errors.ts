@@ -1,6 +1,11 @@
 import { api } from "./client";
 
 export type TaskErrorCategory =
+  | "technical"
+  | "timeout"
+  | "lock"
+  | "dependency"
+  | "network"
   | "business"
   | "application"
   | "system"
