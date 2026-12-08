@@ -113,6 +113,7 @@ export function HourlyLoadCard({
               <BusiestAndFree series={series} metric={metric} />
             </div>
 
+            <CapacitySummary data={data} selectedId={runnerId} onSelect={setRunnerId} />
             <HourlyChart series={series} metric={metric} scopeLabel={scopeLabel} days={data.days} />
             <Heatmap data={data} metric={metric} selectedId={runnerId} onSelect={setRunnerId} />
 
@@ -126,6 +127,135 @@ export function HourlyLoadCard({
         )}
       </div>
     </section>
+  );
+}
+
+// Uma hora "cheia" quando a máquina passa de 80% dela com task rodando; "livre" até 30%.
+const FULL_PERCENT = 80;
+const FREE_PERCENT = 30;
+
+type MachineCapacity = {
+  id: number;
+  name: string;
+  peak: DashboardHourlyLoadHour | null;
+  peakPercent: number;
+  avgPercent: number;
+  freeWindow: { from: string; to: string; hours: number } | null;
+  fullHours: number;
+  tasks: number;
+};
+
+/** Percentual da hora com task rodando (60 min = 100%; passa de 100% com tasks em paralelo). */
+function loadPercent(hour: DashboardHourlyLoadHour) {
+  return (hour.avg_busy_minutes / 60) * 100;
+}
+
+function analyseMachine(runner: DashboardHourlyLoadResponse["runners"][number]): MachineCapacity {
+  const hours = runner.hours;
+  let peak: DashboardHourlyLoadHour | null = null;
+  let sum = 0;
+  let fullHours = 0;
+  let best = { start: -1, length: 0 };
+  let run = { start: -1, length: 0 };
+  hours.forEach((hour, index) => {
+    const percent = loadPercent(hour);
+    sum += percent;
+    if (!peak || percent > loadPercent(peak)) peak = hour;
+    if (percent >= FULL_PERCENT) fullHours += 1;
+    if (percent <= FREE_PERCENT) {
+      run = run.length === 0 ? { start: index, length: 1 } : { start: run.start, length: run.length + 1 };
+      if (run.length > best.length) best = run;
+    } else {
+      run = { start: -1, length: 0 };
+    }
+  });
+  const peakHour: DashboardHourlyLoadHour | null = peak;
+  const freeWindow =
+    best.length >= 2
+      ? { from: hours[best.start].title || hourLabel(hours[best.start].hour), to: hours[best.start + best.length - 1].title || hourLabel(hours[best.start + best.length - 1].hour), hours: best.length }
+      : null;
+  return {
+    id: runner.runner_id,
+    name: runner.label || runner.name,
+    peak: peakHour,
+    peakPercent: peakHour ? loadPercent(peakHour) : 0,
+    avgPercent: hours.length > 0 ? sum / hours.length : 0,
+    freeWindow,
+    fullHours,
+    tasks: runner.total_tasks,
+  };
+}
+
+/** Resposta direta: qual máquina vai gargalar, qual está tranquila e onde cabe mais atividade. */
+function CapacitySummary({ data, selectedId, onSelect }: { data: DashboardHourlyLoadResponse; selectedId: number | ""; onSelect: (id: number | "") => void }) {
+  const rows = useMemo(() => data.runners.map(analyseMachine).sort((a, b) => a.avgPercent - b.avgPercent), [data.runners]);
+  if (rows.length === 0) return null;
+  const best = rows[0];
+
+  return (
+    <div className="px-2">
+      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">Onde cabe mais atividade</p>
+      <p className="mb-3 text-sm text-slate-600">
+        {best.tasks === 0 && best.avgPercent === 0 ? (
+          <>
+            <strong className="text-emerald-700">{best.name}</strong> não rodou nada no período: está livre para receber atividade.
+          </>
+        ) : (
+          <>
+            A máquina mais folgada é <strong className="text-emerald-700">{best.name}</strong>
+            {best.freeWindow ? (
+              <>
+                , livre de <strong>{best.freeWindow.from}</strong> a <strong>{best.freeWindow.to}</strong>
+              </>
+            ) : null}
+            .
+          </>
+        )}
+      </p>
+      <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+        {rows.map((m) => {
+          const risk = m.peakPercent >= FULL_PERCENT ? "full" : m.avgPercent <= FREE_PERCENT && m.peakPercent < 60 ? "free" : "ok";
+          const verdict = risk === "full" ? "Pode gargalar" : risk === "free" ? "Tranquila" : "Carga moderada";
+          const verdictClass = risk === "full" ? "bg-amber-50 text-amber-800 border-amber-200" : risk === "free" ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-slate-50 text-slate-700 border-slate-200";
+          return (
+            <li key={m.id}>
+              <button
+                type="button"
+                onClick={() => onSelect(selectedId === m.id ? "" : m.id)}
+                title="Ver só esta máquina no gráfico"
+                className={cn("w-full rounded-lg border px-3 py-2 text-left text-sm transition hover:bg-slate-50", selectedId === m.id ? "border-blue-300 bg-blue-50/40" : "border-slate-200")}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="truncate font-medium text-slate-800">{m.name}</span>
+                  <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium", verdictClass)}>{verdict}</span>
+                </span>
+                <span className="mt-1 block text-xs text-slate-600">
+                  {m.tasks === 0 ? (
+                    "Nenhuma task começou no período."
+                  ) : (
+                    <>
+                      Pico: <strong>{m.peak ? m.peak.title || hourLabel(m.peak.hour) : "---"}</strong> ({Math.round(m.peakPercent)}% da hora)
+                      {m.fullHours > 0 ? ` · ${m.fullHours} h cheias` : ""}
+                      {" · "}
+                      {m.freeWindow ? (
+                        <>
+                          livre de <strong>{m.freeWindow.from}</strong> a <strong>{m.freeWindow.to}</strong> ({m.freeWindow.hours} h)
+                        </>
+                      ) : (
+                        "sem janela livre longa"
+                      )}
+                    </>
+                  )}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-2 text-xs text-slate-500">
+        % da hora = minutos com task rodando ÷ 60. Cheia a partir de {FULL_PERCENT}%; livre até {FREE_PERCENT}%. Passa de 100% quando há tasks ao mesmo tempo.
+      </p>
+    </div>
   );
 }
 

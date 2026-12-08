@@ -212,6 +212,9 @@ export type RunnerOverviewResponse = {
     registered_seconds: number;
     execution_seconds: number;
     utilization_percent: number;
+    // Últimas 24 h, mesma conta do Dashboard (ausentes em servidor antigo).
+    execution_seconds_24h?: number;
+    utilization_percent_24h?: number;
   };
   queue: {
     waiting_tasks_count: number;

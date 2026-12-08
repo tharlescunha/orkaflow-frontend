@@ -143,6 +143,8 @@ export function RunnerDetailPage() {
 
   const runner = runnerQuery.data;
   const overview = overviewQuery.data;
+  // Mesmo número do Dashboard (24 h); o "desde o cadastro" fica como complemento. Servidor antigo não traz o campo.
+  const utilization24h = overview?.utilization.utilization_percent_24h ?? null;
 
   function refetchAll() {
     runnerQuery.refetch();
@@ -269,7 +271,7 @@ export function RunnerDetailPage() {
             <MetricCard icon={Timer} label="Tasks em execução" value={String(overview.summary.running_tasks_count ?? 0)} />
             <MetricCard icon={Server} label="Tasks em espera" value={String(overview.summary.waiting_tasks_count ?? 0)} />
             <MetricCard icon={Bot} label="Bots vinculados" value={String(overview.summary.linked_bots_count ?? 0)} />
-            <MetricCard icon={Cpu} label="Utilização" value={`${overview.utilization.utilization_percent ?? 0}%`} />
+            <MetricCard icon={Cpu} label={utilization24h != null ? "Utilização (24 h)" : "Utilização (desde o cadastro)"} value={`${utilization24h ?? overview.utilization.utilization_percent ?? 0}%`} hint={utilization24h != null ? `Igual ao Dashboard. Desde o cadastro: ${overview.utilization.utilization_percent ?? 0}%` : undefined} title="Tempo com tasks rodando dividido pelo tempo do período. Passa de 100% quando a máquina roda tasks em paralelo." />
           </div>
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -315,7 +317,10 @@ export function RunnerDetailPage() {
               <Panel title="Fila e execução">
                 <InfoGrid>
                   <InfoItem label="Tasks executadas">{String(overview.summary.executed_total_count ?? 0)}</InfoItem>
-                  <InfoItem label="Tempo executando">{formatDuration(overview.utilization.execution_seconds)}</InfoItem>
+                  <InfoItem label="Tempo executando (desde o cadastro)">{formatDuration(overview.utilization.execution_seconds)}</InfoItem>
+                  {overview.utilization.execution_seconds_24h != null ? (
+                    <InfoItem label="Tempo executando (24 h)">{formatDuration(overview.utilization.execution_seconds_24h)}</InfoItem>
+                  ) : null}
                   <InfoItem label="Com sucesso">{String(overview.summary.success_total_count ?? 0)}</InfoItem>
                   <InfoItem label="Com erro">{String(overview.summary.error_total_count ?? 0)}</InfoItem>
                   <InfoItem label="Mais antiga na fila">
@@ -549,14 +554,15 @@ function FactCard({ icon: Icon, label, value, hint }: { icon: typeof Server; lab
   );
 }
 
-function MetricCard({ icon: Icon, label, value }: { icon: typeof Timer; label: string; value: string }) {
+function MetricCard({ icon: Icon, label, value, hint, title }: { icon: typeof Timer; label: string; value: string; hint?: string; title?: string }) {
   return (
-    <div className={cn(card, "px-4 py-4")}>
+    <div className={cn(card, "px-4 py-4")} title={title}>
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</span>
         <Icon className="h-4 w-4 text-slate-400" />
       </div>
       <div className="mt-2 text-2xl font-semibold tabular-nums text-slate-950">{value}</div>
+      {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
     </div>
   );
 }

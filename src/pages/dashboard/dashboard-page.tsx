@@ -47,6 +47,9 @@ const PERIOD_OPTIONS: Array<{ label: string; value: DashboardPeriod }> = [
   { label: "30 dias", value: "30d" },
 ];
 
+const PERIOD_SHORT: Record<DashboardPeriod, string> = { "1d": "24 h", "7d": "7 dias", "15d": "15 dias", "30d": "30 dias" };
+const PERIOD_HOURS: Record<DashboardPeriod, number> = { "1d": 24, "7d": 168, "15d": 360, "30d": 720 };
+
 const PERIOD_LABEL: Record<DashboardPeriod, string> = {
   "1d": "últimas 24 horas",
   "7d": "últimos 7 dias",
@@ -287,7 +290,7 @@ export function DashboardPage() {
 
           {/* 4. Máquinas e bots */}
           <div className="grid gap-5 xl:grid-cols-2">
-            <RunnersCard items={runnersQuery.data?.items} loading={runnersQuery.isLoading} error={runnersQuery.isError ? runnersQuery.error : null} onRetry={() => void runnersQuery.refetch()} />
+            <RunnersCard items={runnersQuery.data?.items} loading={runnersQuery.isLoading} error={runnersQuery.isError ? runnersQuery.error : null} onRetry={() => void runnersQuery.refetch()} period={period} />
             <BotsCard items={botsQuery.data?.items} loading={botsQuery.isLoading} error={botsQuery.isError ? botsQuery.error : null} onRetry={() => void botsQuery.refetch()} />
           </div>
 
@@ -468,7 +471,7 @@ function CardError({ error, onRetry }: { error: unknown; onRetry: () => void }) 
   );
 }
 
-function RunnersCard({ items, loading, error, onRetry }: { items?: DashboardRunnerMetrics[]; loading: boolean; error: unknown; onRetry: () => void }) {
+function RunnersCard({ items, loading, error, onRetry, period }: { items?: DashboardRunnerMetrics[]; loading: boolean; error: unknown; onRetry: () => void; period: DashboardPeriod }) {
   const navigate = useNavigate();
   // Máquinas com problema primeiro, depois as mais usadas.
   const rows = useMemo(() => {
@@ -499,7 +502,9 @@ function RunnersCard({ items, loading, error, onRetry }: { items?: DashboardRunn
                 <th className={table.th}>Estado</th>
                 <th className={cn(table.th, "text-right")}>Rodando</th>
                 <th className={table.th}>Sucesso / falha</th>
-                <th className={cn(table.th, "hidden 2xl:table-cell")}>Uso</th>
+                <th className={cn(table.th, "hidden 2xl:table-cell")} title="Tempo com tasks rodando dividido pelo tempo do período. Passa de 100% quando a máquina roda tasks em paralelo.">
+                  Uso ({PERIOD_SHORT[period]})
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -521,7 +526,7 @@ function RunnersCard({ items, loading, error, onRetry }: { items?: DashboardRunn
                       <SuccessErrorBar success={runner.success_tasks} error={runner.error_tasks} />
                     </td>
                     <td className={cn(table.td, "hidden py-2.5 2xl:table-cell")}>
-                      <UsageBar percent={runner.utilization_percent} />
+                      <UsageBar percent={runner.utilization_percent} periodHours={PERIOD_HOURS[period]} periodShort={PERIOD_SHORT[period]} />
                     </td>
                   </tr>
                 );
@@ -622,14 +627,19 @@ function SuccessErrorBar({ success, error }: { success: number; error: number })
   );
 }
 
-function UsageBar({ percent }: { percent: number }) {
+function UsageBar({ percent, periodHours, periodShort }: { percent: number; periodHours: number; periodShort: string }) {
   const safe = clampPercent(percent);
+  const hoursRunning = (Math.max(0, percent) / 100) * periodHours;
+  const hoursText = hoursRunning >= 10 ? Math.round(hoursRunning) : Math.round(hoursRunning * 10) / 10;
   return (
-    <div className="flex items-center gap-2" title="Tempo executando dividido pelo tempo do período">
+    <div
+      className="flex items-center gap-2"
+      title={`Nas ${periodShort}: ${Math.round(percent)}% = cerca de ${String(hoursText).replace(".", ",")} h de tasks rodando em ${periodHours} h (soma do tempo das tasks; passa de 100% quando há tasks em paralelo).`}
+    >
       <div className="h-2 w-12 shrink-0 overflow-hidden rounded-full bg-slate-200">
         <div className={cn("h-full rounded-full", safe >= 80 ? "bg-amber-500" : "bg-blue-500")} style={{ width: `${safe}%` }} />
       </div>
-      <span className="text-xs tabular-nums text-slate-600">{Math.round(safe)}%</span>
+      <span className="text-xs tabular-nums text-slate-600">{Math.round(Math.max(0, percent))}%</span>
     </div>
   );
 }

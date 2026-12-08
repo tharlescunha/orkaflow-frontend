@@ -189,7 +189,12 @@ export function RunnerConfigDetailPage() {
                 <MetricCard title="Tasks em execução" value={summary?.running_tasks_count ?? 0} icon={Activity} />
                 <MetricCard title="Tasks aguardando" value={summary?.waiting_tasks_count ?? 0} icon={ListTodo} />
                 <MetricCard title="Bots vinculados" value={summary?.linked_bots_count ?? 0} icon={Bot} />
-                <MetricCard title="Utilização" value={formatPercent(utilization?.utilization_percent)} icon={Clock3} />
+                <MetricCard
+                  title={utilization?.utilization_percent_24h != null ? "Utilização (24 h)" : "Utilização (desde o cadastro)"}
+                  value={formatPercent(utilization?.utilization_percent_24h ?? utilization?.utilization_percent)}
+                  hint={utilization?.utilization_percent_24h != null ? `Igual ao Dashboard. Desde o cadastro: ${formatPercent(utilization?.utilization_percent)}` : undefined}
+                  icon={Clock3}
+                />
               </section>
 
               <section className="grid gap-6 xl:grid-cols-2">
@@ -354,7 +359,10 @@ export function RunnerConfigDetailPage() {
                   <InfoGrid>
                     <InfoItem label="Tempo desde o cadastro">{formatDuration(utilization?.registered_seconds)}</InfoItem>
                     <InfoItem label="Tempo executando">{formatDuration(utilization?.execution_seconds)}</InfoItem>
-                    <InfoItem label="Percentual de utilização">{formatPercent(utilization?.utilization_percent)}</InfoItem>
+                    <InfoItem label="Utilização desde o cadastro">{formatPercent(utilization?.utilization_percent)}</InfoItem>
+                    {utilization?.utilization_percent_24h != null ? (
+                      <InfoItem label="Utilização nas últimas 24 h">{formatPercent(utilization.utilization_percent_24h)}</InfoItem>
+                    ) : null}
                   </InfoGrid>
                 </Panel>
               </section>
@@ -419,13 +427,14 @@ function Panel({ title, actions, children }: { title: string; actions?: ReactNod
   );
 }
 
-function MetricCard({ title, value, icon: Icon }: { title: string; value: ReactNode; icon: ComponentType<{ className?: string }> }) {
+function MetricCard({ title, value, hint, icon: Icon }: { title: string; value: ReactNode; hint?: string; icon: ComponentType<{ className?: string }> }) {
   return (
     <div className={cn(card, "px-5 py-4")}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{title}</p>
           <p className="mt-2 text-2xl font-semibold tabular-nums text-slate-950">{value}</p>
+          {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
         </div>
         <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-50">
           <Icon className="h-5 w-5 text-slate-600" />
