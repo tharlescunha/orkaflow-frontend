@@ -69,7 +69,9 @@ export function AppSidebar({ collapsed, mobile = false, onNavigate }: AppSidebar
         if (collapsed) setHovered(false);
       }}
       className={cn(
-        "h-full shrink-0 border-r border-slate-200 bg-white text-slate-700",
+        // relative: os textos sr-only do menu (position:absolute) ficam contidos aqui. Sem isso o overflow-hidden não os
+        // recorta e os que estão na parte rolável do menu alongam a página inteira, criando rolagem sobrando embaixo.
+        "relative h-full shrink-0 border-r border-slate-200 bg-white text-slate-700",
         "overflow-hidden transition-[width] duration-300 ease-out",
         mobile ? "flex w-full flex-col bg-white" : "hidden md:flex md:flex-col",
         !mobile && (isOpen ? "w-[256px]" : "w-[76px]")

@@ -58,7 +58,9 @@ export function AppShell({ content }: { content?: ReactNode }) {
   }
 
   return (
-    <div className="flex h-screen w-screen bg-[#F8F7F4] text-slate-800">
+    // w-full (não w-screen): 100vw inclui a barra de rolagem vertical e criava rolagem horizontal na página.
+    // overflow-hidden: a rolagem fica dentro de cada área (menu e conteúdo), nunca na página.
+    <div className="flex h-screen w-full overflow-hidden bg-[#F8F7F4] text-slate-800">
       <AppSidebar collapsed={sidebarCollapsed} />
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
