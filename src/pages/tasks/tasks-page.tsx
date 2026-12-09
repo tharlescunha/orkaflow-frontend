@@ -153,7 +153,9 @@ function chipButtonClass(active: boolean) {
 function TaskItemsCell({ task }: { task: TaskListItem }) {
   const ok = task.items_processed ?? 0;
   const failed = task.items_failed ?? 0;
-  if (ok === 0 && failed === 0) return <span>{EMPTY}</span>;
+  // Task terminada mostra a contagem mesmo zerada (0 / 0 = rodou e não tinha item para processar);
+  // só a que ainda não terminou fica com "---".
+  if (ok === 0 && failed === 0 && !FINAL_STATUSES.includes(task.status)) return <span>{EMPTY}</span>;
   return (
     <span title={`${ok} processados, ${failed} com falha`} className="tabular-nums">
       {ok} / <span className={failed > 0 ? "font-semibold text-red-700" : undefined}>{failed}</span>
@@ -736,7 +738,7 @@ export function TasksPage() {
                     <p className="mt-0.5 text-xs text-slate-500">
                       <span className="tabular-nums">{formatTimeSmart(task.created_at)}</span>
                       {task.execution_duration_seconds != null ? ` · ${formatDuration(task.execution_duration_seconds)}` : ""}
-                      {task.items_processed || task.items_failed ? (
+                      {task.items_processed || task.items_failed || FINAL_STATUSES.includes(task.status) ? (
                         <>
                           {" · itens "}
                           <TaskItemsCell task={task} />
