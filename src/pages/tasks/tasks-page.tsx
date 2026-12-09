@@ -759,7 +759,7 @@ export function TasksPage() {
           </ul>
 
           <div className={cn(table.wrap, "hidden md:block")}>
-            <table className={table.table}>
+            <table className={cn(table.table, "[&_td]:px-3 [&_th]:px-3")}>
               <thead className={table.thead}>
                 <tr>
                   <th className={table.th}>ID</th>
@@ -829,7 +829,7 @@ export function TasksPage() {
                         </div>
                         {task.status === "waiting" && task.waiting_reason ? (
                           <p
-                            className="mt-1 max-w-[260px] truncate text-[11px] text-amber-700"
+                            className="mt-1 max-w-[200px] truncate text-[11px] text-amber-700"
                             title={task.waiting_reason}
                           >
                             {task.waiting_reason}
@@ -837,7 +837,7 @@ export function TasksPage() {
                         ) : null}
                         {canStop(task.status) && task.progress_current != null ? (
                           <p
-                            className="mt-1 max-w-[260px] truncate text-[11px] text-blue-700"
+                            className="mt-1 max-w-[200px] truncate text-[11px] text-blue-700"
                             title={task.progress_text || undefined}
                           >
                             Etapa {task.progress_current}
@@ -847,12 +847,12 @@ export function TasksPage() {
                         ) : null}
                       </td>
                       <td className={table.td}>
-                        <span className={table.truncate} title={automationLabel(task)}>
+                        <span className="block max-w-[220px] truncate" title={automationLabel(task)}>
                           {automationLabel(task)}
                         </span>
                       </td>
                       <td className={table.tdMuted}>
-                        <span className="block max-w-[200px] truncate" title={task.runner_name || undefined}>
+                        <span className="block max-w-[150px] truncate" title={task.runner_name || undefined}>
                           {task.runner_name || (task.runner_id ? `Runner #${task.runner_id}` : EMPTY)}
                         </span>
                       </td>
@@ -865,7 +865,7 @@ export function TasksPage() {
                         <TaskItemsCell task={task} />
                       </td>
                       <td className={table.tdMuted}>
-                        <span className={cn(table.truncate, failed && "text-red-700")} title={task.final_message || undefined}>
+                        <span className={cn("block max-w-[220px] truncate", failed && "text-red-700")} title={task.final_message || undefined}>
                           {task.final_message || EMPTY}
                         </span>
                       </td>
