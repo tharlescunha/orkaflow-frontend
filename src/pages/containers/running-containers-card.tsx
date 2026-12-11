@@ -109,6 +109,12 @@ export function RunningContainersCard() {
                 <tr key={item.id} className={table.tr}>
                   <td className={table.tdStrong}>
                     {item.name}
+                    {item.bot_version && (
+                      <p className="text-xs font-normal text-slate-600">
+                        Versão {item.bot_version}
+                        {item.bot_commit ? ` · commit ${item.bot_commit}` : ""}
+                      </p>
+                    )}
                     {item.image && (
                       <p className="max-w-[220px] truncate text-xs font-normal text-slate-500" title={item.image}>
                         {item.image}

@@ -9,6 +9,8 @@ export type ContainerRead = {
   task_status: string | null;
   automation_id: number | null;
   automation_name: string | null;
+  bot_version: string | null;
+  bot_commit: string | null;
   name: string;
   image: string | null;
   state: string;
