@@ -15,6 +15,7 @@ import { listRepositories } from "@/services/api/repositories";
 import { toast } from "@/store/toast-store";
 
 import { PoolCard } from "./pool-card";
+import { RunningContainersCard } from "./running-containers-card";
 
 /**
  * Aba Containers. Primeira entrega: os usuários de serviço dos robôs em container. Em container não existe "máquina
@@ -115,6 +116,8 @@ export function ContainersPage() {
           </form>
         )}
       </section>
+
+      <RunningContainersCard />
 
       {poolsQuery.isError ? (
         <section className={card}>
