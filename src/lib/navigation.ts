@@ -5,6 +5,7 @@ import {
   BookOpen,
   Bot,
   Boxes,
+  Container,
   Database,
   CalendarClock,
   CalendarDays,
@@ -84,6 +85,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Runners", to: "/runners", icon: Server, keywords: "máquinas máquina" },
       { label: "Runner Config", to: "/runner-configs", icon: Settings2, keywords: "configuração máquinas" },
+      { label: "Containers", to: "/containers", icon: Container, isNew: true, keywords: "container docker podman linux servidor usuários pool credenciais sap liberar" },
       { label: "Bot Guide", to: "/worker-registration", icon: FileText, keywords: "guia do bot maestro robô main.py como fazer" },
     ],
   },
