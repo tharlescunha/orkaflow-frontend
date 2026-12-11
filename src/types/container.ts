@@ -21,6 +21,8 @@ export type ContainerRead = {
   memory_mb: number | null;
 };
 
+export type ContainerStopResult = { requested: boolean; message: string; task_id: number | null };
+
 export type ContainerSummary = { running: number; stopping: number; no_signal: number; orphan: number };
 
 export type ContainerList = { summary: ContainerSummary; items: ContainerRead[] };

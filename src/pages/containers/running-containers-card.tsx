@@ -1,14 +1,18 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Square } from "lucide-react";
 import { Link } from "react-router-dom";
 
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/empty-state";
 import { QueryError } from "@/components/common/query-error";
+import { withApiDetail } from "@/lib/api-error";
 import { formatDateTime, formatDuration, formatNumber, formatRelative } from "@/lib/format";
-import { badge, card, cardHeader, cardTitle, filterChip, table, tone } from "@/lib/ui";
+import { badge, btn, card, cardHeader, cardTitle, filterChip, table, tone } from "@/lib/ui";
 import { cn } from "@/lib/utils";
-import { listContainers } from "@/services/api/containers";
-import type { ContainerEffectiveState, ContainerScope } from "@/types/container";
+import { listContainers, stopContainer } from "@/services/api/containers";
+import { toast } from "@/store/toast-store";
+import type { ContainerEffectiveState, ContainerRead, ContainerScope } from "@/types/container";
 
 const STATE_LABEL: Record<ContainerEffectiveState, string> = {
   running: "Rodando",
@@ -31,11 +35,26 @@ const STATE_HINT: Partial<Record<ContainerEffectiveState, string>> = {
 
 /** Containers que os servidores Linux informaram. Só leitura: parar um container pelo painel ainda não existe. */
 export function RunningContainersCard() {
+  const queryClient = useQueryClient();
   const [scope, setScope] = useState<ContainerScope>("active");
+  const [stopTarget, setStopTarget] = useState<ContainerRead | null>(null);
   const query = useQuery({
     queryKey: ["containers", scope],
     queryFn: () => listContainers(scope),
     refetchInterval: 10_000,
+  });
+
+  const stop = useMutation({
+    mutationFn: (containerId: number) => stopContainer(containerId),
+    onSuccess: async (result) => {
+      toast.success(result.message);
+      setStopTarget(null);
+      await queryClient.invalidateQueries({ queryKey: ["containers"] });
+    },
+    onError: (error) => {
+      toast.error(withApiDetail("Não foi possível parar o container.", error));
+      setStopTarget(null);
+    },
   });
 
   const summary = query.data?.summary;
@@ -82,6 +101,7 @@ export function RunningContainersCard() {
                 <th className={table.th}>{scope === "active" ? "Rodando há" : "Durou"}</th>
                 <th className={table.th}>CPU</th>
                 <th className={table.th}>Memória</th>
+                {scope === "active" && <th className={table.thRight}>Ações</th>}
               </tr>
             </thead>
             <tbody>
@@ -120,12 +140,39 @@ export function RunningContainersCard() {
                   </td>
                   <td className={table.tdMuted}>{item.cpu_percent != null ? `${formatNumber(item.cpu_percent, 0)}%` : "—"}</td>
                   <td className={table.tdMuted}>{item.memory_mb != null ? `${formatNumber(item.memory_mb, 0)} MB` : "—"}</td>
+                  {scope === "active" && (
+                    <td className={table.tdRight}>
+                      {item.effective_state === "running" && item.task_id ? (
+                        <button type="button" className={cn(btn.secondary, btn.sm)} onClick={() => setStopTarget(item)}>
+                          <Square className="h-3.5 w-3.5" />
+                          Parar
+                        </button>
+                      ) : null}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+
+      <ConfirmDialog
+        open={stopTarget !== null}
+        title="Parar container"
+        description={
+          stopTarget
+            ? `Pede a parada da task #${stopTarget.task_id} (${stopTarget.name}). O robô é encerrado, o container destruído e o usuário do pool volta a ficar livre.\n\nA execução em andamento é interrompida e não continua de onde parou.`
+            : undefined
+        }
+        confirmLabel="Parar container"
+        tone="warning"
+        isPending={stop.isPending}
+        onConfirm={() => stopTarget && stop.mutate(stopTarget.id)}
+        onCancel={() => {
+          if (!stop.isPending) setStopTarget(null);
+        }}
+      />
     </section>
   );
 }
