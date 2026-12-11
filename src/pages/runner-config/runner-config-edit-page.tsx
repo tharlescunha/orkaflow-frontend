@@ -14,7 +14,9 @@ import { EMPTY } from "@/lib/format";
 import { badge, btn, card, cardBody, cardHeader, cardTitle, fieldError, hint, input, label, textarea, tone } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
-const MAX_CONCURRENCY_LIMIT = 5;
+// Teto igual ao do backend: 20 em servidor Linux (containers), 5 nas demais máquinas (Windows com tela).
+const MAX_CONCURRENCY_DEFAULT = 5;
+const MAX_CONCURRENCY_LINUX = 20;
 
 type RunnerConfigFormState = {
   max_concurrency: string;
@@ -101,6 +103,7 @@ export function RunnerConfigEditPage() {
 }
 
 function RunnerConfigForm({ runner }: { runner: RunnerRead }) {
+  const MAX_CONCURRENCY_LIMIT = /linux/i.test(runner.os_name ?? "") ? MAX_CONCURRENCY_LINUX : MAX_CONCURRENCY_DEFAULT;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [form, setForm] = useState<RunnerConfigFormState>(() => buildInitialForm(runner));
