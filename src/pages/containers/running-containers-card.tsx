@@ -33,7 +33,7 @@ const STATE_HINT: Partial<Record<ContainerEffectiveState, string>> = {
   orphan: "A task já terminou e o container continua. O worker o destrói na próxima partida.",
 };
 
-/** Containers que os servidores Linux informaram. Só leitura: parar um container pelo painel ainda não existe. */
+/** Containers que os servidores Linux informaram, com o botão de parar. */
 export function RunningContainersCard() {
   const queryClient = useQueryClient();
   const [scope, setScope] = useState<ContainerScope>("active");

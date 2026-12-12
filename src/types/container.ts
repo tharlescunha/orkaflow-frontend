@@ -21,6 +21,8 @@ export type ContainerRead = {
   running_seconds: number | null;
   cpu_percent: number | null;
   memory_mb: number | null;
+  has_frame: boolean;
+  frame_at: string | null;
 };
 
 export type ContainerStopResult = { requested: boolean; message: string; task_id: number | null };
@@ -28,3 +30,22 @@ export type ContainerStopResult = { requested: boolean; message: string; task_id
 export type ContainerSummary = { running: number; stopping: number; no_signal: number; orphan: number };
 
 export type ContainerList = { summary: ContainerSummary; items: ContainerRead[] };
+
+export type ContainerImage = {
+  id: number;
+  runner_id: number;
+  runner_name: string | null;
+  tag: string;
+  bot_id: number | null;
+  bot_name: string | null;
+  commit_hash: string | null;
+  size_mb: number | null;
+  built_at: string | null;
+  last_used_at: string | null;
+  in_use: boolean;
+  remove_requested: boolean;
+};
+
+export type ContainerImageList = { total_size_mb: number; items: ContainerImage[] };
+
+export type ContainerImageRemoveResult = { requested: boolean; message: string };

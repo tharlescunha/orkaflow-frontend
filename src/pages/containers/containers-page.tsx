@@ -14,6 +14,8 @@ import { createCredentialPool, listCredentialPools } from "@/services/api/creden
 import { listRepositories } from "@/services/api/repositories";
 import { toast } from "@/store/toast-store";
 
+import { ContainerImagesCard } from "./container-images-card";
+import { ContainerScreensCard } from "./container-screens-card";
 import { PoolCard } from "./pool-card";
 import { RunningContainersCard } from "./running-containers-card";
 
@@ -117,7 +119,11 @@ export function ContainersPage() {
         )}
       </section>
 
+      <ContainerScreensCard />
+
       <RunningContainersCard />
+
+      <ContainerImagesCard />
 
       {poolsQuery.isError ? (
         <section className={card}>
