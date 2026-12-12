@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Container, Plus } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
@@ -8,39 +9,120 @@ import { QueryError } from "@/components/common/query-error";
 import { RefreshIndicator } from "@/components/common/refresh-indicator";
 import { TableSkeleton } from "@/components/common/skeleton";
 import { withApiDetail } from "@/lib/api-error";
-import { btn, card, input } from "@/lib/ui";
+import { formatNumber } from "@/lib/format";
+import { badge, btn, card, input, tone } from "@/lib/ui";
 import { cn } from "@/lib/utils";
+import { listContainers, listContainerImages } from "@/services/api/containers";
 import { createCredentialPool, listCredentialPools } from "@/services/api/credential-pools";
 import { listRepositories } from "@/services/api/repositories";
 import { toast } from "@/store/toast-store";
 
 import { ContainerImagesCard } from "./container-images-card";
-import { ContainerScreensCard } from "./container-screens-card";
+import { ContainersLive } from "./containers-live";
 import { PoolCard } from "./pool-card";
-import { RunningContainersCard } from "./running-containers-card";
+
+type Tab = "live" | "images" | "pools";
+const TABS: { id: Tab; label: string; param: string }[] = [
+  { id: "live", label: "Ao vivo", param: "ao-vivo" },
+  { id: "images", label: "Imagens", param: "imagens" },
+  { id: "pools", label: "Usuários (pools)", param: "usuarios" },
+];
 
 /**
- * Aba Containers. Primeira entrega: os usuários de serviço dos robôs em container. Em container não existe "máquina
- * com usuário fixo": o robô pede um usuário livre do sistema e o Regente entrega um. Aqui se vê quem está com quem e
- * desde quando, e se faz a manutenção (adicionar, tirar do sorteio, liberar manualmente).
+ * Aba Containers, dividida em três: "Ao vivo" (telas e lista dos containers), "Imagens" (imagens prontas por robô) e
+ * "Usuários" (pools de usuários de serviço). Em container não existe "máquina com usuário fixo": o robô pede um
+ * usuário livre do sistema e o Regente entrega um.
  */
 export function ContainersPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = TABS.find((item) => item.param === searchParams.get("aba"))?.id ?? "live";
+
+  const liveQuery = useQuery({
+    queryKey: ["containers", "active"],
+    queryFn: () => listContainers("active"),
+    refetchInterval: 10_000,
+  });
+  const imagesQuery = useQuery({ queryKey: ["container-images"], queryFn: listContainerImages, refetchInterval: 30_000 });
+  const poolsQuery = useQuery({ queryKey: ["credential-pools"], queryFn: listCredentialPools, refetchInterval: 15_000 });
+
+  const summary = liveQuery.data?.summary;
+  const pools = poolsQuery.data ?? [];
+  const freeUsers = pools.reduce((sum, pool) => sum + pool.counts.free, 0);
+  const imageCount = imagesQuery.data?.items.length ?? 0;
+
+  function selectTab(next: Tab) {
+    const param = TABS.find((item) => item.id === next)?.param ?? "ao-vivo";
+    setSearchParams(next === "live" ? {} : { aba: param }, { replace: true });
+  }
+
+  return (
+    <div className="space-y-5">
+      <section className={card}>
+        <PageHeader
+          title="Containers"
+          description="Os robôs que rodam em container: o que está rodando agora, as imagens prontas e os usuários de serviço que eles usam."
+          actions={
+            <RefreshIndicator
+              updatedAt={liveQuery.dataUpdatedAt}
+              isFetching={liveQuery.isFetching}
+              onRefresh={() => {
+                void liveQuery.refetch();
+                void imagesQuery.refetch();
+                void poolsQuery.refetch();
+              }}
+              intervalMs={10_000}
+            />
+          }
+        />
+
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-5 py-3">
+          <span className={cn(badge, tone.success)}>{summary?.running ?? 0} rodando</span>
+          {(summary?.stopping ?? 0) > 0 && <span className={cn(badge, tone.warning)}>{summary?.stopping} parando</span>}
+          {(summary?.no_signal ?? 0) > 0 && <span className={cn(badge, tone.warning)}>{summary?.no_signal} sem sinal</span>}
+          {(summary?.orphan ?? 0) > 0 && <span className={cn(badge, tone.danger)}>{summary?.orphan} órfão{summary?.orphan === 1 ? "" : "s"}</span>}
+          <span className={cn(badge, tone.neutral)}>
+            {imageCount} imagen{imageCount === 1 ? "" : "s"} · {formatNumber(imagesQuery.data?.total_size_mb ?? 0, 0)} MB
+          </span>
+          <span className={cn(badge, tone.neutral)}>
+            {freeUsers} usuário{freeUsers === 1 ? "" : "s"} livre{freeUsers === 1 ? "" : "s"}
+          </span>
+        </div>
+
+        <nav className="flex gap-1 px-3" aria-label="Seções de containers">
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => selectTab(item.id)}
+              aria-current={tab === item.id ? "page" : undefined}
+              className={cn(
+                "-mb-px border-b-2 px-3 py-2.5 text-sm font-medium transition",
+                tab === item.id ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-800"
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      </section>
+
+      {tab === "live" && <ContainersLive />}
+      {tab === "images" && <ContainerImagesCard />}
+      {tab === "pools" && <PoolsTab />}
+    </div>
+  );
+}
+
+/** Pools de credenciais: criar e abrir cada um (recolhidos numa linha só até serem abertos). */
+function PoolsTab() {
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [system, setSystem] = useState("");
   const [repositoryId, setRepositoryId] = useState("");
 
-  const poolsQuery = useQuery({
-    queryKey: ["credential-pools"],
-    queryFn: listCredentialPools,
-    refetchInterval: 15_000,
-  });
-
-  const repositoriesQuery = useQuery({
-    queryKey: ["repositories-options"],
-    queryFn: () => listRepositories({ active: true }),
-  });
+  const poolsQuery = useQuery({ queryKey: ["credential-pools"], queryFn: listCredentialPools, refetchInterval: 15_000 });
+  const repositoriesQuery = useQuery({ queryKey: ["repositories-options"], queryFn: () => listRepositories({ active: true }) });
 
   const repositoryMap = useMemo(
     () => new Map((repositoriesQuery.data ?? []).map((repository) => [repository.id, repository.name])),
@@ -64,30 +146,22 @@ export function ContainersPage() {
   const canCreate = name.trim() !== "" && system.trim() !== "" && repositoryId !== "";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <section className={card}>
-        <PageHeader
-          title="Containers"
-          description="Usuários de serviço que os robôs em container usam. Cada robô recebe um usuário livre do sistema e o devolve quando o container é destruído."
-          actions={
-            <>
-              <RefreshIndicator
-                updatedAt={poolsQuery.dataUpdatedAt}
-                isFetching={poolsQuery.isFetching}
-                onRefresh={() => poolsQuery.refetch()}
-                intervalMs={15_000}
-              />
-              <button type="button" className={btn.primary} onClick={() => setCreating((value) => !value)}>
-                <Plus className="h-4 w-4" />
-                Novo pool
-              </button>
-            </>
-          }
-        />
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <p className="max-w-2xl text-sm text-slate-600">
+            Cada robô em container recebe um usuário livre do sistema e o devolve quando o container é destruído. Abra um pool para ver quem
+            está com quem e fazer a manutenção.
+          </p>
+          <button type="button" className={btn.primary} onClick={() => setCreating((value) => !value)}>
+            <Plus className="h-4 w-4" />
+            Novo pool
+          </button>
+        </div>
 
         {creating && (
           <form
-            className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-5 py-4"
+            className="flex flex-wrap items-end gap-3 border-t border-slate-100 px-5 py-4"
             onSubmit={(event) => {
               event.preventDefault();
               if (canCreate) createPool.mutate();
@@ -119,12 +193,6 @@ export function ContainersPage() {
         )}
       </section>
 
-      <ContainerScreensCard />
-
-      <RunningContainersCard />
-
-      <ContainerImagesCard />
-
       {poolsQuery.isError ? (
         <section className={card}>
           <div className="p-5">
@@ -144,11 +212,7 @@ export function ContainersPage() {
           />
         </section>
       ) : (
-        <div className="space-y-3">
-          {pools.map((pool) => (
-            <PoolCard key={pool.id} pool={pool} repositoryName={repositoryMap.get(pool.repository_id)} />
-          ))}
-        </div>
+        pools.map((pool) => <PoolCard key={pool.id} pool={pool} repositoryName={repositoryMap.get(pool.repository_id)} />)
       )}
     </div>
   );
