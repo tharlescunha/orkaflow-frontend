@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, LayoutGrid, List, Search, Square, X } from "lucide-react";
-import { Link } from "react-router-dom";
+import { ChevronLeft, ChevronRight, LayoutGrid, List, Search, Square } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/empty-state";
 import { QueryError } from "@/components/common/query-error";
 import { withApiDetail } from "@/lib/api-error";
-import { formatDateTime, formatDuration, formatNumber, formatRelative } from "@/lib/format";
+import { formatDuration, formatNumber } from "@/lib/format";
 import { badge, btn, card, cardHeader, cardTitle, filterChip, input, table } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 import { listContainers, stopContainer } from "@/services/api/containers";
@@ -29,101 +29,19 @@ function loadView(): View {
   }
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 border-b border-slate-100 py-2 text-sm last:border-0">
-      <dt className="shrink-0 text-slate-500">{label}</dt>
-      <dd className="min-w-0 break-words text-right font-medium text-slate-800">{children}</dd>
-    </div>
-  );
-}
-
-/** Painel lateral com tudo de um container: tela grande, dados e o botão de parar. */
-function DetailPanel({ item, scope, onClose, onStop }: { item: ContainerRead; scope: ContainerScope; onClose: () => void; onStop: () => void }) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  const canStop = scope === "active" && item.effective_state === "running" && item.task_id != null;
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40" role="dialog" aria-modal="true" onClick={onClose}>
-      <aside className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-          <div className="min-w-0">
-            <p className="truncate text-base font-semibold text-slate-900">{item.automation_name ?? item.name}</p>
-            <p className="truncate text-xs text-slate-500">{item.name}</p>
-          </div>
-          <button type="button" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" onClick={onClose} aria-label="Fechar">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
-          <ContainerScreen container={item} className="aspect-video w-full rounded-lg" />
-          {item.has_frame && item.frame_at && <p className="text-xs text-slate-400">Tela de {formatRelative(item.frame_at)}</p>}
-
-          <dl>
-            <Field label="Estado">
-              <span className={cn(badge, STATE_TONE[item.effective_state])} title={STATE_HINT[item.effective_state]}>
-                {STATE_LABEL[item.effective_state]}
-              </span>
-            </Field>
-            <Field label="Task">
-              {item.task_id ? (
-                <Link to={`/tasks/${item.task_id}`} className="underline underline-offset-2">
-                  #{item.task_id}
-                </Link>
-              ) : (
-                "—"
-              )}
-            </Field>
-            <Field label="Servidor">{item.runner_name ?? `#${item.runner_id}`}</Field>
-            <Field label="Versão do robô">
-              {item.bot_version ? `${item.bot_version}${item.bot_commit ? ` · ${item.bot_commit}` : ""}` : "—"}
-            </Field>
-            <Field label="Imagem">
-              <span className="font-mono text-xs">{item.image ?? "—"}</span>
-            </Field>
-            <Field label="Iniciado">{formatDateTime(item.started_at)}</Field>
-            <Field label={scope === "active" ? "Rodando há" : "Durou"}>
-              {item.running_seconds != null ? formatDuration(item.running_seconds) : "—"}
-            </Field>
-            {scope === "active" && <Field label="Último sinal">{item.last_seen_at ? formatRelative(item.last_seen_at) : "—"}</Field>}
-            <Field label="CPU">{item.cpu_percent != null ? `${formatNumber(item.cpu_percent, 0)}%` : "—"}</Field>
-            <Field label="Memória">{item.memory_mb != null ? `${formatNumber(item.memory_mb, 0)} MB` : "—"}</Field>
-          </dl>
-        </div>
-
-        {canStop && (
-          <div className="border-t border-slate-100 px-5 py-3">
-            <button type="button" className={cn(btn.secondary, "w-full justify-center")} onClick={onStop}>
-              <Square className="h-4 w-4" />
-              Parar container
-            </button>
-          </div>
-        )}
-      </aside>
-    </div>
-  );
-}
-
 /**
  * Aba "Ao vivo": as telas e a lista dos containers num lugar só (era o mesmo dado em dois blocos). Grade de telas ou
- * lista, com filtros e páginas, para continuar legível com muitos containers. O detalhe de cada um abre ao lado.
+ * lista, com filtros e páginas, para continuar legível com muitos containers. Cada um abre numa página cheia.
  */
 export function ContainersLive() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [scope, setScope] = useState<ContainerScope>("active");
   const [view, setView] = useState<View>(loadView);
   const [search, setSearch] = useState("");
   const [runner, setRunner] = useState("");
   const [state, setState] = useState<"" | ContainerEffectiveState>("");
   const [page, setPage] = useState(1);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [stopTarget, setStopTarget] = useState<ContainerRead | null>(null);
 
   const query = useQuery({
@@ -174,7 +92,7 @@ export function ContainersLive() {
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const selected = selectedId != null ? (all.find((item) => item.id === selectedId) ?? null) : null;
+  const openContainer = (containerId: number) => navigate(`/containers/${containerId}`);
   const filtering = search !== "" || runner !== "" || state !== "";
 
   return (
@@ -190,7 +108,6 @@ export function ContainersLive() {
               onClick={() => {
                 setScope(value);
                 setPage(1);
-                setSelectedId(null);
               }}
             >
               {value === "active" ? "Vivos" : "Destruídos (7 dias)"}
@@ -296,8 +213,8 @@ export function ContainersLive() {
         <div className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {visible.map((item) => (
             <article key={item.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-              <ContainerScreen container={item} className="aspect-video w-full" onOpen={() => setSelectedId(item.id)} />
-              <button type="button" className="block w-full space-y-1 px-3 py-2.5 text-left" onClick={() => setSelectedId(item.id)}>
+              <ContainerScreen container={item} className="aspect-video w-full" onOpen={() => openContainer(item.id)} />
+              <button type="button" className="block w-full space-y-1 px-3 py-2.5 text-left" onClick={() => openContainer(item.id)}>
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate text-sm font-semibold text-slate-800" title={item.automation_name ?? item.name}>
                     {item.automation_name ?? item.name}
@@ -330,7 +247,7 @@ export function ContainersLive() {
             </thead>
             <tbody>
               {visible.map((item) => (
-                <tr key={item.id} className={cn(table.tr, "cursor-pointer")} onClick={() => setSelectedId(item.id)}>
+                <tr key={item.id} className={cn(table.tr, "cursor-pointer")} onClick={() => openContainer(item.id)}>
                   <td className={table.tdStrong}>
                     {item.automation_name ?? item.name}
                     {item.bot_version && (
@@ -404,7 +321,6 @@ export function ContainersLive() {
         </div>
       )}
 
-      {selected && <DetailPanel item={selected} scope={scope} onClose={() => setSelectedId(null)} onStop={() => setStopTarget(selected)} />}
 
       <ConfirmDialog
         open={stopTarget !== null}
