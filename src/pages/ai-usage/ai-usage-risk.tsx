@@ -44,6 +44,8 @@ export function RiskSection({ risk, dataSince }: { risk: AiUsageRisk[]; dataSinc
               <th className={table.th}>Situação</th>
               <th className={table.th}>Últimas 5 h</th>
               <th className={table.thRight}>Recorde de 5 h</th>
+              <th className={table.thRight}>Últimos 7 dias</th>
+              <th className={table.thRight}>Recorde de 7 dias</th>
               <th className={table.thRight}>Limites (429)</th>
               <th className={table.th}>Leitura</th>
             </tr>
@@ -74,6 +76,13 @@ export function RiskSection({ risk, dataSince }: { risk: AiUsageRisk[]; dataSinc
                     {tokens(row.peak_5h_tokens)}
                     {row.peak_pct_of_ceiling != null && <span className="block text-xs text-slate-500">{row.peak_pct_of_ceiling}% do teto</span>}
                   </td>
+                  <td className={cn(table.td, "text-right")}>
+                    {tokens(row.current_7d_tokens ?? 0)}
+                    {row.week_ceiling_tokens != null && <span className="block text-xs text-slate-500">semana do 429: {tokens(row.week_ceiling_tokens)}</span>}
+                  </td>
+                  <td className={cn(table.td, "text-right")} title={row.peak_7d_at ? `Em ${formatDateTime(row.peak_7d_at)}` : undefined}>
+                    {tokens(row.peak_7d_tokens ?? 0)}
+                  </td>
                   <td className={cn(table.td, "text-right")} title={row.last_limit_hit_at ? `Último em ${formatDateTime(row.last_limit_hit_at)}` : undefined}>
                     {row.limit_hits > 0 ? row.limit_hits : "–"}
                     {row.observed_ceiling_tokens != null && <span className="block text-xs text-slate-500">teto {tokens(row.observed_ceiling_tokens)}</span>}
@@ -88,8 +97,8 @@ export function RiskSection({ risk, dataSince }: { risk: AiUsageRisk[]; dataSinc
       <p className="flex items-start gap-2 border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         O plano de cada pessoa não aparece na telemetria. Quem já levou um 429 é medido pelo que tinha gasto nas 5 horas antes dele (o teto); quem
-        nunca levou é medido pelo próprio recorde de 5 horas, então "100%" significa "no máximo que já usou", não "no limite do plano". A tela fica
-        mais precisa conforme os limites acontecem.
+        nunca levou é medido pelo próprio recorde de 5 horas, então "100%" significa "no máximo que já usou", não "no limite do plano". A semana (7 dias) é só
+        para acompanhar: mostra o consumo e o recorde, sem classificar ninguém. A tela fica mais precisa conforme os limites acontecem.
       </p>
     </section>
   );

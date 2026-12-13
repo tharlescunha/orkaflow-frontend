@@ -35,6 +35,10 @@ export type AiUsageRisk = {
   current_pct_of_reference: number;
   peak_pct_of_ceiling: number | null;
   reference: string;
+  current_7d_tokens?: number;
+  peak_7d_tokens?: number;
+  peak_7d_at?: string | null;
+  week_ceiling_tokens?: number | null;
 };
 export type AiUsageModelsOfPerson = {
   email: string;
