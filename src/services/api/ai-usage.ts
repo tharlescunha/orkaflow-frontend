@@ -22,6 +22,25 @@ export type AiUsagePerson = {
 export type AiUsageProject = { repo_name: string; tokens: number; by_person: Record<string, number> };
 export type AiUsageModel = { model: string; tokens: number; calls: number };
 
+export type AiUsageRisk = {
+  email: string;
+  level: "hit" | "near" | "watch" | "ok";
+  reason: string;
+  current_5h_tokens: number;
+  peak_5h_tokens: number;
+  peak_5h_at: string | null;
+  limit_hits: number;
+  last_limit_hit_at: string | null;
+  observed_ceiling_tokens: number | null;
+  current_pct_of_reference: number;
+  peak_pct_of_ceiling: number | null;
+  reference: string;
+};
+export type AiUsageModelsOfPerson = {
+  email: string;
+  models: { model: string; tokens: number; output_tokens: number; calls: number }[];
+};
+
 export type AiUsageSummary = {
   days: number;
   since: string;
@@ -30,6 +49,9 @@ export type AiUsageSummary = {
   people: AiUsagePerson[];
   projects: AiUsageProject[];
   models: AiUsageModel[];
+  data_since?: string | null;
+  risk?: AiUsageRisk[];
+  models_by_person?: AiUsageModelsOfPerson[];
 };
 
 export async function getAiUsageSummary(days: number) {

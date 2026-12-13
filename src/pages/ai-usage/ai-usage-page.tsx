@@ -7,6 +7,7 @@ import { getAiUsageSummary, type AiUsagePerson, type AiUsageSummary } from "@/se
 import { badge, btn, card, cardBody, cardHeader, cardTitle, filterChip, table, tone } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 import { AiUsageSamplePage } from "./ai-usage-sample-page";
+import { ModelsByPersonSection, RiskSection } from "./ai-usage-risk";
 
 /**
  * AI Usage: consumo do Claude Code pela equipe, em tokens, a partir da telemetria enviada pelas máquinas
@@ -83,6 +84,8 @@ function RealView({ data }: { data: AiUsageSummary }) {
         <Kpi label="Carga fixa" value={pct(fixed, total)} hint="1ª chamada de cada sessão" />
         <Kpi label="Cache recriado após pausa" value={pct(pause, total)} hint={tokens(pause)} />
       </div>
+
+      {data.risk && data.risk.length > 0 && <RiskSection risk={data.risk} dataSince={data.data_since} />}
 
       <Section title="Para onde vão os tokens" aside="Equipe">
         <div className={cardBody}>
@@ -248,6 +251,8 @@ function RealView({ data }: { data: AiUsageSummary }) {
           </table>
         </div>
       </Section>
+
+      {data.models_by_person && data.models_by_person.length > 0 && <ModelsByPersonSection rows={data.models_by_person} />}
     </>
   );
 }
