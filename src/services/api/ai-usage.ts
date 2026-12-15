@@ -48,6 +48,8 @@ export type AiUsageModelsOfPerson = {
 export type AiUsageSummary = {
   days: number;
   since: string;
+  until?: string | null;
+  all_people?: string[];
   total_tokens: number;
   calls: number;
   people: AiUsagePerson[];
@@ -58,7 +60,74 @@ export type AiUsageSummary = {
   models_by_person?: AiUsageModelsOfPerson[];
 };
 
-export async function getAiUsageSummary(days: number) {
-  const response = await api.get<AiUsageSummary>("/api/v1/ai-usage/summary", { params: { days } });
+/** Filtro da tela: dias corridos (days) ou datas (from/to, formato AAAA-MM-DD, dia de Brasília), e uma pessoa opcional. */
+export type AiUsageFilter = { days: number; from?: string; to?: string; email?: string };
+
+function paramsOf(filter: AiUsageFilter) {
+  return {
+    days: filter.days,
+    ...(filter.from ? { date_from: filter.from, date_to: filter.to || filter.from } : {}),
+    ...(filter.email ? { email: filter.email } : {}),
+  };
+}
+
+export async function getAiUsageSummary(filter: AiUsageFilter) {
+  const response = await api.get<AiUsageSummary>("/api/v1/ai-usage/summary", { params: paramsOf(filter) });
+  return response.data;
+}
+
+export type AiUsagePersonCall = {
+  at: string | null;
+  model: string | null;
+  query_source: string | null;
+  effort: string | null;
+  speed: string | null;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_creation_tokens: number;
+  cache_creation_1h_tokens: number;
+  cost_usd: number;
+  duration_ms: number | null;
+  ttft_ms: number | null;
+  session_id: string | null;
+  repo_name: string | null;
+  app_version: string | null;
+  entrypoint: string | null;
+};
+export type AiUsagePersonTool = { tool_name: string; uses: number; failures: number; avg_duration_ms: number; input_bytes: number; result_bytes: number };
+export type AiUsagePersonToolCall = {
+  at: string | null;
+  tool_name: string;
+  success: boolean | null;
+  duration_ms: number | null;
+  input_size_bytes: number | null;
+  result_size_bytes: number | null;
+  file_path: string | null;
+  session_id: string | null;
+};
+export type AiUsagePersonSession = { session_id: string; first_at: string | null; last_at: string | null; calls: number; tokens: number; repo_name: string | null };
+export type AiUsagePersonSessionStart = { at: string | null; start_type: string | null; session_id: string | null; repo_name: string | null };
+export type AiUsagePersonEvent = { at: string | null; event_name: string; model: string | null; attrs: string | null; session_id: string | null };
+export type AiUsagePersonMetric = { metric: string; kind: string | null; total: number; records: number };
+
+export type AiUsagePersonDetail = {
+  email: string;
+  since: string;
+  until: string | null;
+  limit: number;
+  calls_total: number;
+  calls: AiUsagePersonCall[];
+  tools: AiUsagePersonTool[];
+  tool_calls: AiUsagePersonToolCall[];
+  sessions: AiUsagePersonSession[];
+  session_starts: AiUsagePersonSessionStart[];
+  event_counts: { event_name: string; count: number }[];
+  events: AiUsagePersonEvent[];
+  metrics: AiUsagePersonMetric[];
+};
+
+export async function getAiUsagePerson(filter: AiUsageFilter & { email: string }) {
+  const response = await api.get<AiUsagePersonDetail>("/api/v1/ai-usage/person", { params: paramsOf(filter) });
   return response.data;
 }

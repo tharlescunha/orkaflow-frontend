@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Info, RefreshCw } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
-import { getAiUsageSummary, type AiUsagePerson, type AiUsageSummary } from "@/services/api/ai-usage";
-import { badge, btn, card, cardBody, cardHeader, cardTitle, filterChip, table, tone } from "@/lib/ui";
+import { getAiUsageSummary, type AiUsageFilter, type AiUsagePerson, type AiUsageSummary } from "@/services/api/ai-usage";
+import { badge, btn, card, cardBody, cardHeader, cardTitle, filterChip, input as inputClass, table, tone } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 import { AiUsageSamplePage } from "./ai-usage-sample-page";
+import { PersonDetailSection } from "./ai-usage-person";
 import { ModelsByPersonSection, RiskSection } from "./ai-usage-risk";
 
 /**
@@ -257,14 +258,43 @@ function RealView({ data }: { data: AiUsageSummary }) {
   );
 }
 
+/** AAAA-MM-DD no calendário local (a equipe está em Brasília; o backend conta o dia em Brasília). */
+function isoDay(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+type Period = { kind: "days"; days: number } | { kind: "today" } | { kind: "yesterday" } | { kind: "range"; from: string; to: string };
+
+function periodLabel(period: Period) {
+  if (period.kind === "days") return `os últimos ${period.days} dias`;
+  if (period.kind === "today") return "hoje";
+  if (period.kind === "yesterday") return "ontem";
+  return period.from === period.to ? `o dia ${period.from.split("-").reverse().join("/")}` : `${period.from.split("-").reverse().join("/")} a ${period.to.split("-").reverse().join("/")}`;
+}
+
 export function AiUsagePage() {
-  const [days, setDays] = useState<number>(30);
+  const [period, setPeriod] = useState<Period>({ kind: "days", days: 30 });
+  const [email, setEmail] = useState("");
   const [sample, setSample] = useState(false);
-  const query = useQuery({ queryKey: ["ai-usage-summary", days], queryFn: () => getAiUsageSummary(days), enabled: !sample });
+
+  const filter: AiUsageFilter = {
+    days: period.kind === "days" ? period.days : 1,
+    ...(period.kind === "today" ? { from: isoDay(0), to: isoDay(0) } : {}),
+    ...(period.kind === "yesterday" ? { from: isoDay(-1), to: isoDay(-1) } : {}),
+    ...(period.kind === "range" ? { from: period.from, to: period.to } : {}),
+    ...(email ? { email } : {}),
+  };
+  const query = useQuery({ queryKey: ["ai-usage-summary", filter], queryFn: () => getAiUsageSummary(filter), enabled: !sample, placeholderData: keepPreviousData });
 
   if (sample) return <AiUsageSamplePage onExit={() => setSample(false)} />;
 
   const data = query.data;
+  const people = data?.all_people ?? [];
+  const options = email && !people.includes(email) ? [email, ...people] : people;
+  const rangeFrom = period.kind === "range" ? period.from : isoDay(period.kind === "yesterday" ? -1 : 0);
+  const rangeTo = period.kind === "range" ? period.to : rangeFrom;
   return (
     <div className="space-y-5">
       <section className={card}>
@@ -272,21 +302,70 @@ export function AiUsagePage() {
           title="AI usage"
           description="Consumo do Claude Code pela equipe, em tokens, a partir da telemetria enviada pelas máquinas."
           actions={
-            <>
-              <div className="flex items-center gap-1.5" role="group" aria-label="Período">
-                {PERIODS.map((p) => (
-                  <button key={p.days} type="button" aria-pressed={days === p.days} className={filterChip(days === p.days)} onClick={() => setDays(p.days)}>
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-              <button type="button" className={btn.secondary} onClick={() => query.refetch()} disabled={query.isFetching}>
-                <RefreshCw className={cn("h-4 w-4", query.isFetching && "animate-spin")} />
-                Atualizar
-              </button>
-            </>
+            <button type="button" className={btn.secondary} onClick={() => query.refetch()} disabled={query.isFetching}>
+              <RefreshCw className={cn("h-4 w-4", query.isFetching && "animate-spin")} />
+              Atualizar
+            </button>
           }
         />
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-3 border-t border-slate-100 px-5 py-4">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium uppercase tracking-wide text-slate-500">Período</span>
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Período">
+              <button type="button" aria-pressed={period.kind === "today"} className={filterChip(period.kind === "today")} onClick={() => setPeriod({ kind: "today" })}>
+                Hoje
+              </button>
+              <button type="button" aria-pressed={period.kind === "yesterday"} className={filterChip(period.kind === "yesterday")} onClick={() => setPeriod({ kind: "yesterday" })}>
+                Ontem
+              </button>
+              {PERIODS.map((p) => (
+                <button
+                  key={p.days}
+                  type="button"
+                  aria-pressed={period.kind === "days" && period.days === p.days}
+                  className={filterChip(period.kind === "days" && period.days === p.days)}
+                  onClick={() => setPeriod({ kind: "days", days: p.days })}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium uppercase tracking-wide text-slate-500">Datas</span>
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                aria-label="Data inicial"
+                className={cn(inputClass, "w-[10.5rem]")}
+                value={rangeFrom}
+                max={isoDay(0)}
+                onChange={(event) => event.target.value && setPeriod({ kind: "range", from: event.target.value, to: event.target.value > rangeTo ? event.target.value : rangeTo })}
+              />
+              <span className="text-sm text-slate-500">até</span>
+              <input
+                type="date"
+                aria-label="Data final"
+                className={cn(inputClass, "w-[10.5rem]")}
+                value={rangeTo}
+                min={rangeFrom}
+                max={isoDay(0)}
+                onChange={(event) => event.target.value && setPeriod({ kind: "range", from: rangeFrom, to: event.target.value })}
+              />
+            </div>
+          </div>
+          <div className="flex min-w-[16rem] flex-col gap-1.5">
+            <span className="text-xs font-medium uppercase tracking-wide text-slate-500">Pessoa</span>
+            <select aria-label="Pessoa" className={inputClass} value={email} onChange={(event) => setEmail(event.target.value)}>
+              <option value="">Todas as pessoas</option>
+              {options.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
       </section>
 
       {query.isLoading && <p className="px-1 text-sm text-slate-500">Carregando…</p>}
@@ -303,7 +382,8 @@ export function AiUsagePage() {
           <div className={cn(cardBody, "space-y-3")}>
             <h2 className={cardTitle}>Ainda não chegou telemetria</h2>
             <p className="text-sm text-slate-600">
-              Nenhuma chamada do Claude Code foi recebida nos últimos {days} dias. Os dados aparecem aqui quando o Claude Code das máquinas for configurado para enviar a telemetria ao Regente
+              Nenhuma chamada do Claude Code foi recebida em {periodLabel(period)}
+              {email ? ` para ${email}` : ""}. Se for um filtro curto, tente outro período; senão, os dados aparecem quando o Claude Code das máquinas for configurado para enviar a telemetria ao Regente
               (veja <code>docs/INTEGRACAO_TELEMETRIA_CLAUDE.md</code> no backend) e as pessoas voltarem a usá-lo.
             </p>
             <button type="button" className={btn.secondary} onClick={() => setSample(true)}>
@@ -314,6 +394,8 @@ export function AiUsagePage() {
       )}
 
       {data && data.calls > 0 && <RealView data={data} />}
+
+      {email && <PersonDetailSection filter={{ ...filter, email }} />}
     </div>
   );
 }
