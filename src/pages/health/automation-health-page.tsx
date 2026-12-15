@@ -690,13 +690,7 @@ export function AutomationHealthPage({
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 px-1">
             <span className="text-[11px] text-slate-400" aria-label="Resumo por status">
-              {summary.total} automações
-              {focusCounts.map((part) => (
-                <span key={part.key}>
-                  {" · "}
-                  <span className={cn("font-semibold", HEALTH_VISUAL[part.status].filterTextClass)}>{part.text}</span>
-                </span>
-              ))}
+              {[`${summary.total} automações`, ...focusCounts.map((part) => part.text)].join(" · ")}
               {statusFilter ? ` · só ${HEALTH_VISUAL[statusFilter].label.toLowerCase()}` : ""}
             </span>
             <RefreshIndicator
