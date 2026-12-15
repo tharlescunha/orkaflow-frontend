@@ -516,8 +516,8 @@ export function AutomationHealthPage({
     return [...counts.entries()].map(([label, count]) => `${count} ${label.toLowerCase()}`).join(" · ");
   }, [baseEntries]);
 
-  // Botões de situação com a contagem: os mesmos (cores e filtro) nos filtros e na barra do modo Foco.
-  function renderStatusChips(small: boolean) {
+  // Botões de situação com a contagem, nos filtros da tela.
+  function renderStatusChips() {
     return STATUS_ORDER.filter((status) => status !== "scheduled" || summary.scheduled > 0 || statusFilter === "scheduled").map((status) => {
       const visual = HEALTH_VISUAL[status];
       const Icon = visual.icon;
@@ -532,19 +532,41 @@ export function AutomationHealthPage({
           aria-pressed={active}
           title={(active ? `Mostrando só "${visual.label}" (clique para limpar)` : `Mostrar só "${visual.label}"`) + detail}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full border font-semibold transition",
-            small ? "h-7 px-2.5 text-[11px]" : "h-9 px-3 text-xs",
+            "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition",
             focusRing,
             active ? visual.filterActiveClass : `border-slate-300 bg-white hover:bg-slate-50 ${visual.filterTextClass}`
           )}
         >
-          <Icon className={small ? "h-3.5 w-3.5" : "h-4 w-4"} />
+          <Icon className="h-4 w-4" />
           {visual.label}
           <span className="tabular-nums">{count}</span>
         </button>
       );
     });
   }
+
+  // Contagem em texto para a barra do modo Foco: "3 rodando · 2 atrasadas · 35 OK · 1 erro".
+  // As de atenção saem separadas (atrasadas, esperando na fila...), cada uma na cor âmbar.
+  const focusCounts = useMemo(() => {
+    const parts: { key: string; status: AutomationHealthStatus; text: string }[] = [];
+    if (summary.running > 0) parts.push({ key: "running", status: "running", text: `${summary.running} rodando` });
+
+    const warnings = new Map<string, number>();
+    for (const entry of baseEntries) {
+      if (entry.status !== "warning") continue;
+      const label = entry.kind === "automation" ? healthItemLabel(entry.item) : entry.card.statusLabel;
+      warnings.set(label, (warnings.get(label) ?? 0) + 1);
+    }
+    for (const [label, count] of warnings) {
+      const text = label === "Atrasado" ? "atrasadas" : label.toLowerCase();
+      parts.push({ key: `warning-${label}`, status: "warning", text: `${count} ${text}` });
+    }
+
+    if (summary.scheduled > 0) parts.push({ key: "scheduled", status: "scheduled", text: `${summary.scheduled} agendadas` });
+    parts.push({ key: "success", status: "success", text: `${summary.success} OK` });
+    parts.push({ key: "error", status: "error", text: `${summary.error} com erro` });
+    return parts;
+  }, [baseEntries, summary]);
 
   // O que cada modo faz aparece ao passar o mouse (title), sem texto fixo embaixo dos botões.
   const viewSwitch = (
@@ -667,10 +689,16 @@ export function AutomationHealthPage({
         // Telão: só os cards. Uma barrinha discreta para sair e saber se está atualizando.
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 px-1">
-            <span className="text-[11px] text-slate-400">{summary.total} automações</span>
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Resumo por status">
-              {renderStatusChips(true)}
-            </div>
+            <span className="text-[11px] text-slate-400" aria-label="Resumo por status">
+              {summary.total} automações
+              {focusCounts.map((part) => (
+                <span key={part.key}>
+                  {" · "}
+                  <span className={cn("font-semibold", HEALTH_VISUAL[part.status].filterTextClass)}>{part.text}</span>
+                </span>
+              ))}
+              {statusFilter ? ` · só ${HEALTH_VISUAL[statusFilter].label.toLowerCase()}` : ""}
+            </span>
             <RefreshIndicator
               updatedAt={automationHealthQuery.dataUpdatedAt}
               isFetching={automationHealthQuery.isFetching}
@@ -748,7 +776,7 @@ export function AutomationHealthPage({
             />
 
             <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por status">
-              {renderStatusChips(false)}
+              {renderStatusChips()}
             </div>
           </FilterBar>
 
