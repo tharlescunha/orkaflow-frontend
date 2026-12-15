@@ -505,6 +505,47 @@ export function AutomationHealthPage({
     setStatusFilter((prev) => (prev === status ? null : status));
   }
 
+  // "Atenção" junta vários casos (atrasada, esperando na fila, sem execução...): a dica mostra quantas de cada.
+  const warningBreakdown = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const entry of baseEntries) {
+      if (entry.status !== "warning") continue;
+      const label = entry.kind === "automation" ? healthItemLabel(entry.item) : entry.card.statusLabel;
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    return [...counts.entries()].map(([label, count]) => `${count} ${label.toLowerCase()}`).join(" · ");
+  }, [baseEntries]);
+
+  // Botões de situação com a contagem: os mesmos (cores e filtro) nos filtros e na barra do modo Foco.
+  function renderStatusChips(small: boolean) {
+    return STATUS_ORDER.filter((status) => status !== "scheduled" || summary.scheduled > 0 || statusFilter === "scheduled").map((status) => {
+      const visual = HEALTH_VISUAL[status];
+      const Icon = visual.icon;
+      const active = statusFilter === status;
+      const count = summary[status];
+      const detail = status === "warning" && warningBreakdown ? ` (${warningBreakdown})` : "";
+      return (
+        <button
+          key={status}
+          type="button"
+          onClick={() => toggleStatusFilter(status)}
+          aria-pressed={active}
+          title={(active ? `Mostrando só "${visual.label}" (clique para limpar)` : `Mostrar só "${visual.label}"`) + detail}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full border font-semibold transition",
+            small ? "h-7 px-2.5 text-[11px]" : "h-9 px-3 text-xs",
+            focusRing,
+            active ? visual.filterActiveClass : `border-slate-300 bg-white hover:bg-slate-50 ${visual.filterTextClass}`
+          )}
+        >
+          <Icon className={small ? "h-3.5 w-3.5" : "h-4 w-4"} />
+          {visual.label}
+          <span className="tabular-nums">{count}</span>
+        </button>
+      );
+    });
+  }
+
   // O que cada modo faz aparece ao passar o mouse (title), sem texto fixo embaixo dos botões.
   const viewSwitch = (
     <div className="inline-flex divide-x divide-slate-300 rounded-lg border border-slate-300" role="group" aria-label="Modo de visualização">
@@ -625,10 +666,11 @@ export function AutomationHealthPage({
       {focus ? (
         // Telão: só os cards. Uma barrinha discreta para sair e saber se está atualizando.
         <section className="space-y-3">
-          <div className="flex items-center justify-end gap-3 px-1">
-            <span className="text-[11px] text-slate-400">
-              {summary.total} automações{statusFilter ? ` · só ${HEALTH_VISUAL[statusFilter].label.toLowerCase()}` : ""}
-            </span>
+          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 px-1">
+            <span className="text-[11px] text-slate-400">{summary.total} automações</span>
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Resumo por status">
+              {renderStatusChips(true)}
+            </div>
             <RefreshIndicator
               updatedAt={automationHealthQuery.dataUpdatedAt}
               isFetching={automationHealthQuery.isFetching}
@@ -706,30 +748,7 @@ export function AutomationHealthPage({
             />
 
             <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por status">
-              {STATUS_ORDER.filter((status) => status !== "scheduled" || summary.scheduled > 0 || statusFilter === "scheduled").map((status) => {
-                const visual = HEALTH_VISUAL[status];
-                const Icon = visual.icon;
-                const active = statusFilter === status;
-                const count = summary[status];
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => toggleStatusFilter(status)}
-                    aria-pressed={active}
-                    title={active ? `Mostrando só "${visual.label}" (clique para limpar)` : `Mostrar só "${visual.label}"`}
-                    className={cn(
-                      "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition",
-                      focusRing,
-                      active ? visual.filterActiveClass : `border-slate-300 bg-white hover:bg-slate-50 ${visual.filterTextClass}`
-                    )}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {visual.label}
-                    <span className="tabular-nums">{count}</span>
-                  </button>
-                );
-              })}
+              {renderStatusChips(false)}
             </div>
           </FilterBar>
 
