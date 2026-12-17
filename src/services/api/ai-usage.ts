@@ -39,6 +39,17 @@ export type AiUsageRisk = {
   peak_7d_tokens?: number;
   peak_7d_at?: string | null;
   week_ceiling_tokens?: number | null;
+  rate_per_hour_tokens?: number;
+  projected_hours_to_limit?: number | null;
+};
+export type AiUsageLimitHit = {
+  email: string;
+  at: string;
+  model: string | null;
+  repo_name: string;
+  tokens_5h_before: number;
+  tokens_7d_before: number;
+  minutes_into_window: number | null;
 };
 export type AiUsageModelsOfPerson = {
   email: string;
@@ -57,6 +68,7 @@ export type AiUsageSummary = {
   models: AiUsageModel[];
   data_since?: string | null;
   risk?: AiUsageRisk[];
+  limit_history?: AiUsageLimitHit[];
   models_by_person?: AiUsageModelsOfPerson[];
 };
 

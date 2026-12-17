@@ -3,7 +3,7 @@ import { Info } from "lucide-react";
 import { formatDateTime } from "@/lib/format";
 import { badge, card, cardHeader, cardTitle, table, tone } from "@/lib/ui";
 import { cn } from "@/lib/utils";
-import type { AiUsageModelsOfPerson, AiUsageRisk } from "@/services/api/ai-usage";
+import type { AiUsageLimitHit, AiUsageModelsOfPerson, AiUsageRisk } from "@/services/api/ai-usage";
 
 function tokens(value: number) {
   if (value >= 1_000_000) return `${(value / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: value >= 10_000_000 ? 0 : 1 })} mi`;
@@ -20,6 +20,21 @@ const LEVEL: Record<AiUsageRisk["level"], { label: string; tone: string; bar: st
   watch: { label: "Atenção", tone: tone.warning, bar: "#d97706" },
   ok: { label: "Tranquilo", tone: tone.success, bar: "#059669" },
 };
+
+function Projection({ row }: { row: AiUsageRisk }) {
+  const hours = row.projected_hours_to_limit;
+  const rate = row.rate_per_hour_tokens ?? 0;
+  if (hours == null) {
+    return <span className="text-xs text-slate-400">{row.level === "hit" ? "Limite agora" : row.observed_ceiling_tokens == null ? "sem referência" : "parado"}</span>;
+  }
+  const color = hours < 1 ? tone.danger : hours < 3 ? tone.warning : tone.neutral;
+  const text = hours < 1 ? `~${Math.max(1, Math.round(hours * 60))} min` : `~${hours.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`;
+  return (
+    <span className={cn(badge, color, "whitespace-nowrap")} title={`Ritmo: ${tokens(rate)} por hora`}>
+      {text}
+    </span>
+  );
+}
 
 /**
  * Risco de estourar o limite por pessoa. O plano de cada um não vem na telemetria, então a régua é o que a pessoa já
@@ -43,6 +58,7 @@ export function RiskSection({ risk, dataSince }: { risk: AiUsageRisk[]; dataSinc
               <th className={table.th}>Pessoa</th>
               <th className={table.th}>Situação</th>
               <th className={table.th}>Últimas 5 h</th>
+              <th className={table.th} title="Estimativa pelo ritmo das últimas 2 horas, só para quem já levou um 429">Ao ritmo atual</th>
               <th className={table.thRight}>Recorde de 5 h</th>
               <th className={table.thRight}>Últimos 7 dias</th>
               <th className={table.thRight}>Recorde de 7 dias</th>
@@ -72,6 +88,9 @@ export function RiskSection({ risk, dataSince }: { risk: AiUsageRisk[]; dataSinc
                       </span>
                     </div>
                   </td>
+                  <td className={table.td}>
+                    <Projection row={row} />
+                  </td>
                   <td className={cn(table.td, "text-right")} title={row.peak_5h_at ? `Em ${formatDateTime(row.peak_5h_at)}` : undefined}>
                     {tokens(row.peak_5h_tokens)}
                     {row.peak_pct_of_ceiling != null && <span className="block text-xs text-slate-500">{row.peak_pct_of_ceiling}% do teto</span>}
@@ -99,6 +118,58 @@ export function RiskSection({ risk, dataSince }: { risk: AiUsageRisk[]; dataSinc
         O plano de cada pessoa não aparece na telemetria. Quem já levou um 429 é medido pelo que tinha gasto nas 5 horas antes dele (o teto); quem
         nunca levou é medido pelo próprio recorde de 5 horas, então "100%" significa "no máximo que já usou", não "no limite do plano". A semana (7 dias) é só
         para acompanhar: mostra o consumo e o recorde, sem classificar ninguém. A tela fica mais precisa conforme os limites acontecem.
+      </p>
+    </section>
+  );
+}
+
+function brt(value: string) {
+  return formatDateTime(value);
+}
+
+/** Cada erro de limite (429) já registrado: quem, quando e o que tinha gasto antes. */
+export function LimitHistorySection({ rows }: { rows: AiUsageLimitHit[] }) {
+  return (
+    <section className={card}>
+      <div className={cn(cardHeader, "flex-wrap")}>
+        <h2 className={cardTitle}>Estouros de limite</h2>
+        <div className="text-xs text-slate-500">{rows.length} erro{rows.length === 1 ? "" : "s"} de limite (429) no período</div>
+      </div>
+      <div className={table.wrap}>
+        <table className={table.table}>
+          <thead className={table.thead}>
+            <tr>
+              <th className={table.th}>Quando</th>
+              <th className={table.th}>Pessoa</th>
+              <th className={table.th}>Modelo</th>
+              <th className={table.th}>Projeto</th>
+              <th className={table.thRight}>Gasto nas 5 h antes</th>
+              <th className={table.thRight}>Gasto nos 7 dias antes</th>
+              <th className={table.thRight}>Tempo de uso na janela</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={`${row.email}-${row.at}`} className={table.tr}>
+                <td className={table.td}>{brt(row.at)}</td>
+                <td className={table.tdStrong} title={row.email}>
+                  {nameOf(row.email)}
+                </td>
+                <td className={table.td}>{row.model ? row.model.replace("claude-", "") : "–"}</td>
+                <td className={table.td}>{row.repo_name === "(sem projeto)" ? "Sem projeto identificado" : row.repo_name}</td>
+                <td className={cn(table.td, "text-right")}>{tokens(row.tokens_5h_before)}</td>
+                <td className={cn(table.td, "text-right")}>{tokens(row.tokens_7d_before)}</td>
+                <td className={cn(table.td, "text-right")}>
+                  {row.minutes_into_window == null ? "–" : row.minutes_into_window >= 60 ? `${(row.minutes_into_window / 60).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h` : `${row.minutes_into_window} min`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="flex items-start gap-2 border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        Só aparecem os erros 429 que a máquina enviou na telemetria. "Tempo de uso na janela" é o intervalo entre a primeira chamada das 5 horas anteriores e o erro.
       </p>
     </section>
   );

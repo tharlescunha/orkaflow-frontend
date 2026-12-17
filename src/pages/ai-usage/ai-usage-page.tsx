@@ -8,7 +8,7 @@ import { badge, btn, card, cardBody, cardHeader, cardTitle, filterChip, input as
 import { cn } from "@/lib/utils";
 import { AiUsageSamplePage } from "./ai-usage-sample-page";
 import { PersonDetailSection } from "./ai-usage-person";
-import { ModelsByPersonSection, RiskSection } from "./ai-usage-risk";
+import { LimitHistorySection, ModelsByPersonSection, RiskSection } from "./ai-usage-risk";
 
 /**
  * AI Usage: consumo do Claude Code pela equipe, em tokens, a partir da telemetria enviada pelas máquinas
@@ -87,6 +87,8 @@ function RealView({ data }: { data: AiUsageSummary }) {
       </div>
 
       {data.risk && data.risk.length > 0 && <RiskSection risk={data.risk} dataSince={data.data_since} />}
+
+      {data.limit_history && data.limit_history.length > 0 && <LimitHistorySection rows={data.limit_history} />}
 
       <Section title="Para onde vão os tokens" aside="Equipe">
         <div className={cardBody}>
