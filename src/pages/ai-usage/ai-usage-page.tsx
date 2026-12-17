@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { AiUsageSamplePage } from "./ai-usage-sample-page";
 import { PersonDetailSection } from "./ai-usage-person";
 import { LimitHistorySection, ModelsByPersonSection, RiskSection } from "./ai-usage-risk";
+import { UnassignedSessionsSection } from "./ai-usage-unassigned";
 
 /**
  * AI Usage: consumo do Claude Code pela equipe, em tokens, a partir da telemetria enviada pelas máquinas
@@ -396,6 +397,8 @@ export function AiUsagePage() {
       )}
 
       {data && data.calls > 0 && <RealView data={data} />}
+
+      {data && data.calls > 0 && <UnassignedSessionsSection key={JSON.stringify(filter)} filter={filter} />}
 
       {email && <PersonDetailSection filter={{ ...filter, email }} />}
     </div>

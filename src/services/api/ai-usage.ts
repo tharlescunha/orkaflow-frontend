@@ -154,3 +154,36 @@ export async function getAiUsagePerson(filter: AiUsageFilter & { email: string }
   const response = await api.get<AiUsagePersonDetail>("/api/v1/ai-usage/person", { params: { ...paramsOf(filter), ...(page ?? {}) } });
   return response.data;
 }
+
+/** Sessão que não veio de um repositório Git: pode ser ligada a um projeto à mão. */
+export type AiUsageUnassignedSession = {
+  session_id: string;
+  email: string;
+  first_at: string;
+  last_at: string;
+  calls: number;
+  tokens: number;
+  repo_name: string | null;
+  entrypoint: string | null;
+  model: string | null;
+};
+export type AiUsageUnassigned = {
+  total: number;
+  limit: number;
+  offset: number;
+  tokens_total: number;
+  sessions: AiUsageUnassignedSession[];
+  known_projects: string[];
+};
+export type AiUsageAssignResult = { repo_name: string | null; sessions: number; rows_changed: Record<string, number>; rows_total: number };
+
+export async function getAiUsageUnassigned(filter: AiUsageFilter, page: { offset: number; limit: number; include_assigned: boolean }) {
+  const response = await api.get<AiUsageUnassigned>("/api/v1/ai-usage/unassigned-sessions", { params: { ...paramsOf(filter), ...page } });
+  return response.data;
+}
+
+/** Grava o nome do projeto nas sessões (só onde não há repositório Git). Nome vazio limpa. */
+export async function assignAiUsageProject(sessionIds: string[], repoName: string | null) {
+  const response = await api.post<AiUsageAssignResult>("/api/v1/ai-usage/assign-project", { session_ids: sessionIds, repo_name: repoName });
+  return response.data;
+}
