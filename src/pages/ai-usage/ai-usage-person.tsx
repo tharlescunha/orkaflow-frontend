@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-import { getAiUsagePerson, type AiUsageFilter, type AiUsagePersonDetail } from "@/services/api/ai-usage";
+import { getAiUsagePerson, type AiUsageFilter, type AiUsagePersonDetail, type AiUsagePersonSection } from "@/services/api/ai-usage";
 import { formatDateTime } from "@/lib/format";
 import { badge, card, cardBody, cardHeader, cardTitle, filterChip, table, tone } from "@/lib/ui";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,9 @@ import { cn } from "@/lib/utils";
 
 const TABS = ["Chamadas", "Ferramentas", "Sessões", "Eventos", "Contadores"] as const;
 type Tab = (typeof TABS)[number];
+const SECTION: Record<Tab, AiUsagePersonSection> = { Chamadas: "calls", Ferramentas: "tools", Sessões: "sessions", Eventos: "events", Contadores: "metrics" };
+/** Linhas por página: a lista inteira (milhares de linhas) travava a tela. */
+const PAGE_SIZE = 25;
 
 function n(value: number | null | undefined) {
   return value === null || value === undefined ? "–" : value.toLocaleString("pt-BR");
@@ -35,12 +38,33 @@ function Empty({ text }: { text: string }) {
   return <p className="px-5 py-6 text-sm text-slate-500">{text}</p>;
 }
 
-function Note({ shown, total, label }: { shown: number; total?: number; label: string }) {
-  if (total !== undefined && total <= shown) return null;
+/** Demais campos que a máquina enviou, em uma linha (o texto completo aparece ao passar o mouse). */
+function ExtraCell({ value }: { value: string | null | undefined }) {
   return (
-    <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
-      Mostrando as {shown.toLocaleString("pt-BR")} {label} mais recentes{total !== undefined ? ` de ${total.toLocaleString("pt-BR")}` : ""}. Os totais da tela cobrem o período inteiro.
-    </p>
+    <td className={cn(table.tdMuted, "font-mono text-xs")} title={value ?? undefined}>
+      <span className={table.truncate}>{value ?? "–"}</span>
+    </td>
+  );
+}
+
+function Pager({ offset, total, shown, onPage }: { offset: number; total: number; shown: number; onPage: (offset: number) => void }) {
+  if (total <= PAGE_SIZE && offset === 0) return null;
+  const from = shown === 0 ? 0 : offset + 1;
+  const to = offset + shown;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+      <span>
+        Mostrando {from.toLocaleString("pt-BR")}–{to.toLocaleString("pt-BR")} de {total.toLocaleString("pt-BR")}, das mais recentes para as mais antigas. Os totais da tela cobrem o período inteiro.
+      </span>
+      <span className="flex gap-1.5">
+        <button type="button" className={filterChip(false)} disabled={offset === 0} onClick={() => onPage(Math.max(0, offset - PAGE_SIZE))}>
+          Anterior
+        </button>
+        <button type="button" className={filterChip(false)} disabled={to >= total} onClick={() => onPage(offset + PAGE_SIZE)}>
+          Próxima
+        </button>
+      </span>
+    </div>
   );
 }
 
@@ -64,6 +88,7 @@ function CallsTab({ data }: { data: AiUsagePersonDetail }) {
               <th className={table.th}>Esforço</th>
               <th className={table.th}>Projeto</th>
               <th className={table.th}>Sessão</th>
+              <th className={table.th}>Campos guardados</th>
             </tr>
           </thead>
           <tbody>
@@ -85,12 +110,12 @@ function CallsTab({ data }: { data: AiUsagePersonDetail }) {
                 <td className={table.tdMuted} title={c.session_id ?? undefined}>
                   {short(c.session_id)}
                 </td>
+                <ExtraCell value={c.extra} />
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <Note shown={data.calls.length} total={data.calls_total} label="chamadas" />
     </>
   );
 }
@@ -137,6 +162,7 @@ function ToolsTab({ data }: { data: AiUsagePersonDetail }) {
               <th className={table.thRight}>Enviado</th>
               <th className={table.thRight}>Devolvido</th>
               <th className={table.th}>Arquivo</th>
+              <th className={table.th}>Campos guardados</th>
             </tr>
           </thead>
           <tbody>
@@ -153,12 +179,12 @@ function ToolsTab({ data }: { data: AiUsagePersonDetail }) {
                 <td className={table.tdMuted} title={t.file_path ?? undefined}>
                   <span className={table.truncate}>{t.file_path ?? "–"}</span>
                 </td>
+                <ExtraCell value={t.extra} />
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <Note shown={data.tool_calls.length} label="ferramentas usadas" />
     </>
   );
 }
@@ -206,6 +232,7 @@ function SessionsTab({ data }: { data: AiUsagePersonDetail }) {
                   <th className={table.th}>Tipo</th>
                   <th className={table.th}>Sessão</th>
                   <th className={table.th}>Projeto</th>
+                  <th className={table.th}>Campos guardados</th>
                 </tr>
               </thead>
               <tbody>
@@ -215,6 +242,7 @@ function SessionsTab({ data }: { data: AiUsagePersonDetail }) {
                     <td className={table.td}>{s.start_type === "fresh" ? "Nova" : (s.start_type ?? "–")}</td>
                     <td className={table.tdMuted}>{short(s.session_id)}</td>
                     <td className={table.tdMuted}>{s.repo_name ?? "–"}</td>
+                    <ExtraCell value={s.extra} />
                   </tr>
                 ))}
               </tbody>
@@ -222,7 +250,6 @@ function SessionsTab({ data }: { data: AiUsagePersonDetail }) {
           </div>
         </>
       )}
-      <Note shown={data.sessions.length} label="sessões" />
     </>
   );
 }
@@ -262,7 +289,6 @@ function EventsTab({ data }: { data: AiUsagePersonDetail }) {
           </tbody>
         </table>
       </div>
-      <Note shown={data.events.length} label="ocorrências" />
     </>
   );
 }
@@ -297,8 +323,20 @@ function MetricsTab({ data }: { data: AiUsagePersonDetail }) {
 
 export function PersonDetailSection({ filter }: { filter: AiUsageFilter & { email: string } }) {
   const [tab, setTab] = useState<Tab>("Chamadas");
-  const query = useQuery({ queryKey: ["ai-usage-person", filter], queryFn: () => getAiUsagePerson(filter) });
+  // A página volta ao início sozinha quando o filtro ou a aba muda (a posição vale só para a combinação em que foi escolhida).
+  const [position, setPosition] = useState({ key: "", offset: 0 });
+  const section = SECTION[tab];
+  const positionKey = `${filter.email}|${filter.days}|${filter.from ?? ""}|${filter.to ?? ""}|${section}`;
+  const offset = position.key === positionKey ? position.offset : 0;
+  const setOffset = (value: number) => setPosition({ key: positionKey, offset: value });
+  const query = useQuery({
+    queryKey: ["ai-usage-person", filter, section, offset],
+    queryFn: () => getAiUsagePerson(filter, { section, offset, limit: PAGE_SIZE }),
+    placeholderData: keepPreviousData,
+  });
   const data = query.data;
+  const shown = data ? Math.max(data.calls.length, data.tool_calls.length, data.sessions.length, data.session_starts.length, data.events.length) : 0;
+  const total = data ? Math.max(data.calls_total, data.tool_calls_total, data.sessions_total, data.session_starts_total, data.events_total) : 0;
 
   return (
     <section className={card}>
@@ -321,8 +359,9 @@ export function PersonDetailSection({ filter }: { filter: AiUsageFilter & { emai
           {tab === "Sessões" && <SessionsTab data={data} />}
           {tab === "Eventos" && <EventsTab data={data} />}
           {tab === "Contadores" && <MetricsTab data={data} />}
+          {tab !== "Contadores" && <Pager offset={offset} total={total} shown={shown} onPage={setOffset} />}
           <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
-            Só o que o Regente grava: números e nomes técnicos. O texto dos pedidos e das respostas nunca é guardado.
+            Tudo que a máquina envia é guardado (números, nomes técnicos, plano, sistema, terminal), menos o texto dos pedidos e das respostas, que nunca é gravado.
           </p>
         </>
       )}

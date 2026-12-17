@@ -94,6 +94,8 @@ export type AiUsagePersonCall = {
   repo_name: string | null;
   app_version: string | null;
   entrypoint: string | null;
+  /** Demais campos que a máquina enviou (JSON), sem texto de pedidos e respostas. */
+  extra: string | null;
 };
 export type AiUsagePersonTool = { tool_name: string; uses: number; failures: number; avg_duration_ms: number; input_bytes: number; result_bytes: number };
 export type AiUsagePersonToolCall = {
@@ -105,9 +107,10 @@ export type AiUsagePersonToolCall = {
   result_size_bytes: number | null;
   file_path: string | null;
   session_id: string | null;
+  extra: string | null;
 };
 export type AiUsagePersonSession = { session_id: string; first_at: string | null; last_at: string | null; calls: number; tokens: number; repo_name: string | null };
-export type AiUsagePersonSessionStart = { at: string | null; start_type: string | null; session_id: string | null; repo_name: string | null };
+export type AiUsagePersonSessionStart = { at: string | null; start_type: string | null; session_id: string | null; repo_name: string | null; extra: string | null };
 export type AiUsagePersonEvent = { at: string | null; event_name: string; model: string | null; attrs: string | null; session_id: string | null };
 export type AiUsagePersonMetric = { metric: string; kind: string | null; total: number; records: number };
 
@@ -116,7 +119,12 @@ export type AiUsagePersonDetail = {
   since: string;
   until: string | null;
   limit: number;
+  offset: number;
   calls_total: number;
+  tool_calls_total: number;
+  sessions_total: number;
+  session_starts_total: number;
+  events_total: number;
   calls: AiUsagePersonCall[];
   tools: AiUsagePersonTool[];
   tool_calls: AiUsagePersonToolCall[];
@@ -127,7 +135,10 @@ export type AiUsagePersonDetail = {
   metrics: AiUsagePersonMetric[];
 };
 
-export async function getAiUsagePerson(filter: AiUsageFilter & { email: string }) {
-  const response = await api.get<AiUsagePersonDetail>("/api/v1/ai-usage/person", { params: paramsOf(filter) });
+/** Uma aba da lista da pessoa, pedida por página (a tela abre uma aba por vez). */
+export type AiUsagePersonSection = "calls" | "tools" | "sessions" | "events" | "metrics";
+
+export async function getAiUsagePerson(filter: AiUsageFilter & { email: string }, page?: { section: AiUsagePersonSection; offset: number; limit: number }) {
+  const response = await api.get<AiUsagePersonDetail>("/api/v1/ai-usage/person", { params: { ...paramsOf(filter), ...(page ?? {}) } });
   return response.data;
 }
