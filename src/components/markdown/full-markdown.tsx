@@ -1,12 +1,15 @@
-import type { MouseEvent } from "react";
+import { createContext, isValidElement, useContext, type MouseEvent, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { Link } from "react-router-dom";
 
-import { sectionId } from "./section-id";
+import { CopyButton } from "@/components/common/copy-button";
+import { sectionId, subsectionId } from "./section-id";
 
 // Markdown completo (títulos, tabelas, listas, blocos de código, links) para a documentação das skills.
 // Monta elementos React, nunca innerHTML: o texto não vira HTML solto. HTML escrito dentro do Markdown
-// aparece como texto, exceto as âncoras `<a id="x"></a>` que o guia usa antes dos títulos (viram o id do título).
+// aparece como texto, exceto as âncoras `<a id="x"></a>` que o guia usa antes dos títulos (viram o id do título) e os
+// comentários `<!-- ... -->`, que não aparecem (o texto original, na aba própria, mostra tudo).
 
 type MdNode = {
   type: string;
@@ -32,6 +35,7 @@ function anchorOf(node: MdNode): string | null {
 function remarkAnchors() {
   return (tree: MdNode) => {
     let h2 = 0;
+    let h3 = 0;
     const walk = (node: MdNode) => {
       if (!node.children) return;
       const kids: MdNode[] = [];
@@ -48,6 +52,9 @@ function remarkAnchors() {
           if (depth === 2) {
             h2 += 1;
             if (!id) id = sectionId(h2);
+          } else if (depth === 3) {
+            h3 += 1;
+            if (!id) id = subsectionId(h3);
           }
           if (id) child.data = { ...child.data, hProperties: { ...child.data?.hProperties, id } };
           pending = null;
@@ -55,7 +62,9 @@ function remarkAnchors() {
           pending = null;
         }
         if (child.type === "html") {
-          // HTML solto vira texto visível (nada some da leitura).
+          const raw = (child.value ?? "").trim();
+          if (raw.startsWith("<!--") && raw.endsWith("-->")) continue; // comentário HTML: não aparece
+          // Outro HTML solto vira texto visível (nada some da leitura).
           const asText: MdNode = { type: "text", value: child.value ?? "" };
           kids.push(["root", "blockquote", "listItem"].includes(node.type) ? { type: "paragraph", children: [asText] } : asText);
           continue;
@@ -97,14 +106,30 @@ const components: Components = {
   thead: (p) => <thead className="bg-slate-50" {...strip(p)} />,
   th: (p) => <th className="border-b border-slate-200 px-3 py-2 align-top text-xs font-semibold uppercase tracking-wide text-slate-600" {...strip(p)} />,
   td: (p) => <td className="border-b border-slate-100 px-3 py-2 align-top leading-6 text-slate-700" {...strip(p)} />,
-  pre: (p) => (
-    <pre
-      className="my-4 overflow-x-auto rounded-lg bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-100 [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-slate-100"
-      {...strip(p)}
-    />
-  ),
+  pre: (p) => {
+    const rest = strip(p);
+    const text = textOf(rest.children).replace(/\n$/, "");
+    return (
+      <div className="group relative my-4">
+        <CopyButton text={text} className="absolute right-2 top-2 z-10 border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 hover:text-white" />
+        <pre
+          className="overflow-x-auto rounded-lg bg-slate-950 p-4 pr-24 font-mono text-xs leading-relaxed text-slate-100 [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-slate-100"
+          {...rest}
+        />
+      </div>
+    );
+  },
   code: (p) => <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.85em] text-slate-800" {...strip(p)} />,
-  a: ({ href, children }) => {
+  a: function MarkdownLink({ href, children }) {
+    const docLinks = useContext(DocLinksContext);
+    const docLink = href ? docLinks[href] : undefined;
+    if (docLink) {
+      return (
+        <Link to={docLink} className="font-medium text-blue-700 underline-offset-2 hover:underline">
+          {children}
+        </Link>
+      );
+    }
     if (href?.startsWith("#")) {
       return (
         <a href={href} onClick={(e) => goToAnchor(e, href)} className="font-medium text-blue-700 underline-offset-2 hover:underline">
@@ -120,6 +145,18 @@ const components: Components = {
   },
 };
 
+// Texto puro de um trecho de React (usado para copiar o bloco de código).
+function textOf(node: ReactNode): string {
+  if (node == null || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (isValidElement(node)) return textOf((node.props as { children?: ReactNode }).children);
+  return "";
+}
+
+// Links entre páginas do guia ("ppi-task.md" -> rota da página), entregues pelo FullMarkdown.
+const DocLinksContext = createContext<Record<string, string>>({});
+
 // Tira a propriedade `node` que o react-markdown entrega, para não cair no elemento do DOM.
 function strip<T extends { node?: unknown; ref?: unknown }>(props: T): Omit<T, "node" | "ref"> {
   const { node, ref, ...rest } = props;
@@ -128,9 +165,8 @@ function strip<T extends { node?: unknown; ref?: unknown }>(props: T): Omit<T, "
   return rest;
 }
 
-// Ajustes só na exibição (o texto original não muda): em linha de tabela, o "|" dentro de `código` vira "\|"
-// (senão o GFM parte a célula e o resto do texto some) e um comentário HTML na última coluna fica na própria
-// célula, em vez de virar coluna a mais (que o GFM descarta).
+// Ajuste só na exibição (o texto original não muda): em linha de tabela, o "|" dentro de `código` vira "\|"
+// (senão o GFM parte a célula e o resto do texto some).
 function prepareForDisplay(text: string) {
   let inFence = false;
   return text
@@ -141,16 +177,17 @@ function prepareForDisplay(text: string) {
         return line;
       }
       if (inFence || !line.trimStart().startsWith("|")) return line;
-      const withComment = line.replace(/\s*\|\s*(<!--.*?-->)\s*$/, " $1 |");
-      return withComment.replace(/`[^`\n]*`/g, (span) => span.replace(/(?<!\\)\|/g, "\\|"));
+      return line.replace(/`[^`\n]*`/g, (span) => span.replace(/(?<!\\)\|/g, "\\|"));
     })
     .join("\n");
 }
 
-export function FullMarkdown({ text }: { text: string }) {
+export function FullMarkdown({ text, docLinks = {} }: { text: string; docLinks?: Record<string, string> }) {
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm, remarkAnchors]} components={components}>
-      {prepareForDisplay(text)}
-    </ReactMarkdown>
+    <DocLinksContext.Provider value={docLinks}>
+      <ReactMarkdown remarkPlugins={[remarkGfm, remarkAnchors]} components={components}>
+        {prepareForDisplay(text)}
+      </ReactMarkdown>
+    </DocLinksContext.Provider>
   );
 }

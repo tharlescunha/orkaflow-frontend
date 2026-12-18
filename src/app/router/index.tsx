@@ -117,6 +117,7 @@ export const router = createBrowserRouter([
       { path: "ai-usage", element: <AiUsagePage /> },
       { path: "ai/skills", element: <SkillsPage /> },
       { path: "ai/skills/:slug", element: <SkillDetailPage /> },
+      { path: "ai/skills/:slug/:docId", element: <SkillDetailPage /> },
 
       { path: "tasks", element: <TasksPage /> },
       { path: "tasks/new", element: <TaskCreatePage /> },
