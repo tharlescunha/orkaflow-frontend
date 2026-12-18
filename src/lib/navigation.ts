@@ -18,6 +18,7 @@ import {
   Lock,
   PlaySquare,
   Plug,
+  Puzzle,
   PlusSquare,
   ScrollText,
   Server,
@@ -67,9 +68,15 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard, keywords: "painel indicadores métricas" },
       { label: "Health", to: "/automations/health", icon: Activity, keywords: "saúde automações atrasado" },
       { label: "Tasks", to: "/tasks", icon: ClipboardList, keywords: "execuções fila" },
-      { label: "AI Usage", to: "/ai-usage", icon: Sparkles, isNew: true, keywords: "ia claude tokens consumo uso telemetria releitura projeto rateio plano" },
       { label: "Database", to: "/status/database", icon: Database, keywords: "banco de dados sql azure dtu travamento consultas lentas capacidade" },
       { label: "Sync", to: "/sync", icon: RefreshCw, requires: "sync", keywords: "painel pessoal sistemas externos ping" },
+    ],
+  },
+  {
+    title: "AI",
+    items: [
+      { label: "AI Usage", to: "/ai-usage", icon: Sparkles, isNew: true, keywords: "ia claude tokens consumo uso telemetria releitura projeto rateio plano" },
+      { label: "Skills", to: "/ai/skills", icon: Puzzle, isNew: true, keywords: "skill skills ia claude ppi padrão norma plugin documentação guia" },
     ],
   },
   {
