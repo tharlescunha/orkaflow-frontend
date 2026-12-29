@@ -278,7 +278,7 @@ function periodLabel(period: Period) {
 }
 
 export function AiUsagePage() {
-  const [period, setPeriod] = useState<Period>({ kind: "days", days: 30 });
+  const [period, setPeriod] = useState<Period>({ kind: "today" }); // abre em "Hoje": é o que se olha no dia a dia e a consulta de 30 dias pesa
   const [email, setEmail] = useState("");
   const [sample, setSample] = useState(false);
 
