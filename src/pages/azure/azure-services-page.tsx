@@ -3,7 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { Pencil, RefreshCw, Search } from "lucide-react";
 
 import { PageHeader } from "@/components/common/page-header";
-import { getAzureResources, saveAzureResourceNote, type AzureCostKind, type AzureResource } from "@/services/api/azure-inventory";
+import { getAzureResources, getAzureUsage, saveAzureResourceNote, type AzureCostKind, type AzureResource, type AzureUsage, type AzureUsageVerdict } from "@/services/api/azure-inventory";
 import { badge, btn, card, filterChip, input as inputClass, table, tone } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 
@@ -15,13 +15,15 @@ import { cn } from "@/lib/utils";
 const COST_LABEL: Record<AzureCostKind, { text: string; tone: string }> = {
   fixo: { text: "Valor de tabela", tone: tone.info },
   gratis: { text: "Grátis", tone: tone.success },
-  variavel: { text: "Varia com o uso", tone: tone.warning },
+  calculado: { text: "Calculado pelo uso", tone: tone.info },
+  variavel: { text: "Sem medição", tone: tone.neutral },
   ver_database: { text: "Ver em Database", tone: tone.neutral },
   dentro_do_plano: { text: "No plano", tone: tone.neutral },
   desconhecido: { text: "Sem preço", tone: tone.warning },
 };
 
 function usd(value: number) {
+  if (value > 0 && value < 0.01) return "< US$ 0,01";
   return `US$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 function brl(value: number) {
@@ -40,11 +42,13 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: Reac
 
 function CostCell({ item, rate }: { item: AzureResource; rate: number }) {
   const label = COST_LABEL[item.cost_kind];
-  if (item.cost_kind === "fixo" && item.cost_usd !== null) {
+  if ((item.cost_kind === "fixo" || item.cost_kind === "calculado") && item.cost_usd !== null) {
     return (
       <span title={item.cost_note}>
         <span className="font-medium text-slate-900">{usd(item.cost_usd)}</span>
-        <span className="block text-xs text-slate-500">≈ {brl(item.cost_usd * rate)}/mês</span>
+        <span className="block text-xs text-slate-500">
+          {item.cost_kind === "calculado" ? (item.usage_hint ?? "calculado pelo uso") : `≈ ${brl(item.cost_usd * rate)}/mês`}
+        </span>
       </span>
     );
   }
@@ -52,6 +56,42 @@ function CostCell({ item, rate }: { item: AzureResource; rate: number }) {
     <span title={item.cost_note} className={cn(badge, label.tone)}>
       {label.text}
     </span>
+  );
+}
+
+const VERDICT: Record<AzureUsageVerdict, { text: string; tone: string; hint: string }> = {
+  sobrando: { text: "Sobrando", tone: tone.info, hint: "Uso baixo nos últimos 7 dias: dá para pensar em um plano menor." },
+  bom: { text: "Bom", tone: tone.success, hint: "Uso saudável para o plano." },
+  no_limite: { text: "No limite", tone: tone.danger, hint: "Uso alto nos últimos 7 dias: pode precisar de um plano maior." },
+  sem_dados: { text: "Sem dados", tone: tone.neutral, hint: "Ainda não há leituras suficientes." },
+};
+
+/** Gráfico pequeno do uso (%) nos últimos 7 dias, de 0 a 100, com a média em destaque. */
+function UsageCell({ usage }: { usage: AzureUsage | undefined }) {
+  if (!usage) return <span className="text-slate-400">–</span>;
+  const points = usage.series;
+  const width = 96;
+  const height = 28;
+  const step = points.length > 1 ? width / (points.length - 1) : width;
+  const path = points
+    .map((v, i) => (v === null ? null : `${i === 0 || points[i - 1] === null ? "M" : "L"}${(i * step).toFixed(1)},${(height - (Math.min(v, 100) / 100) * height).toFixed(1)}`))
+    .filter(Boolean)
+    .join(" ");
+  const verdict = VERDICT[usage.verdict];
+  const title = [`${usage.label}, últimos 7 dias`, usage.avg !== null ? `média ${usage.avg}%` : "", usage.p95 !== null ? `p95 ${usage.p95}%` : "", usage.max !== null ? `pico ${usage.max}%` : "", usage.detail, usage.detail2, verdict.hint]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <div className="flex items-center gap-2" title={title}>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Uso de ${usage.label} nos últimos 7 dias`} className="shrink-0 rounded bg-slate-50">
+        <line x1="0" x2={width} y1={height * 0.15} y2={height * 0.15} stroke="#fecaca" strokeWidth="0.5" strokeDasharray="2 2" />
+        <path d={path} fill="none" stroke="#2563eb" strokeWidth="1.5" strokeLinejoin="round" />
+      </svg>
+      <span className="leading-tight">
+        <span className="block text-xs font-medium text-slate-900">{usage.avg !== null ? `${usage.avg}%` : "–"}</span>
+        <span className={cn(badge, verdict.tone, "px-1.5 py-0 text-[11px]")}>{verdict.text}</span>
+      </span>
+    </div>
   );
 }
 
@@ -99,6 +139,9 @@ export function AzureServicesPage() {
   const query = useQuery({ queryKey: ["azure-resources"], queryFn: () => getAzureResources(), placeholderData: keepPreviousData, staleTime: 5 * 60_000, retry: false });
   const data = query.data;
   const rate = data?.usd_brl ?? 5.5;
+  // O uso (Azure Monitor) demora mais que a lista: carrega à parte e o gráfico aparece quando chegar.
+  const usageQuery = useQuery({ queryKey: ["azure-usage"], queryFn: () => getAzureUsage(), enabled: !!data, staleTime: 10 * 60_000, retry: false });
+  const usageById = usageQuery.data?.usage ?? {};
 
   const groups = useMemo(() => Array.from(new Set((data?.items ?? []).map((i) => i.group))).sort(), [data]);
   const items = useMemo(() => {
@@ -117,6 +160,7 @@ export function AzureServicesPage() {
     setRefreshing(true);
     try {
       queryClient.setQueryData(["azure-resources"], await getAzureResources(true));
+      queryClient.setQueryData(["azure-usage"], await getAzureUsage(true));
     } finally {
       setRefreshing(false);
     }
@@ -144,10 +188,10 @@ export function AzureServicesPage() {
       {summary && data && (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Kpi label="Custo estimado por mês" value={usd(summary.total_usd)} hint={`≈ ${brl(summary.total_usd * rate)} (câmbio ${rate.toLocaleString("pt-BR")})`} />
-            <Kpi label="Recursos" value={summary.resources.toLocaleString("pt-BR")} hint={`${(summary.by_cost_kind.fixo ?? 0).toLocaleString("pt-BR")} com valor de tabela`} />
+            <Kpi label="Custo total estimado por mês" value={usd(summary.total_usd)} hint={`≈ ${brl(summary.total_usd * rate)} por mês (câmbio ${rate.toLocaleString("pt-BR")}) · bancos, hospedagem e demais serviços`} />
+            <Kpi label="Recursos" value={summary.resources.toLocaleString("pt-BR")} hint={`${((summary.by_cost_kind.fixo ?? 0) + (summary.by_cost_kind.calculado ?? 0)).toLocaleString("pt-BR")} com custo estimado`} />
             <Kpi label="Sem descrição" value={summary.without_description.toLocaleString("pt-BR")} hint="Preencha para que serve cada recurso" />
-            <Kpi label="Sem preço ou variáveis" value={((summary.by_cost_kind.desconhecido ?? 0) + (summary.by_cost_kind.variavel ?? 0)).toLocaleString("pt-BR")} hint="Não entram no total acima" />
+            <Kpi label="Sem preço" value={((summary.by_cost_kind.desconhecido ?? 0) + (summary.by_cost_kind.variavel ?? 0)).toLocaleString("pt-BR")} hint="Não entram no total (ex.: cache Redis)" />
           </div>
 
           <section className={card}>
@@ -188,6 +232,7 @@ export function AzureServicesPage() {
                     <th className={table.th}>Plano / nível</th>
                     <th className={table.th}>Grupo de recursos</th>
                     <th className={table.thRight}>Custo por mês</th>
+                    <th className={table.th}>Uso (7 dias)</th>
                     <th className={table.th}>Para que serve</th>
                     <th className={table.th} />
                   </tr>
@@ -217,6 +262,9 @@ export function AzureServicesPage() {
                         <CostCell item={item} rate={rate} />
                       </td>
                       <td className={table.td}>
+                        <UsageCell usage={usageById[item.id]} />
+                      </td>
+                      <td className={table.td}>
                         {editing === item.id ? (
                           <NoteEditor item={item} onDone={() => setEditing(null)} />
                         ) : item.description ? (
@@ -239,7 +287,7 @@ export function AzureServicesPage() {
                   ))}
                   {items.length === 0 && (
                     <tr>
-                      <td className={table.tdMuted} colSpan={7}>
+                      <td className={table.tdMuted} colSpan={8}>
                         Nenhum recurso com esse filtro.
                       </td>
                     </tr>
