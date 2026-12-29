@@ -77,6 +77,7 @@ import { IntegrationApiPage } from "../../pages/integration/integration-api-page
 import { SettingsPage } from "../../pages/settings/settings-page";
 import { SyncPage } from "../../pages/sync/sync-page";
 import { DatabaseStatusPage } from "../../pages/dbstatus/database-status-page";
+import { AzureServicesPage } from "../../pages/azure/azure-services-page";
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const token = useAuthStore((state) => state.accessToken);
@@ -197,6 +198,7 @@ export const router = createBrowserRouter([
       { path: "settings", element: <SettingsPage /> },
       { path: "sync", element: <SyncPage /> },
       { path: "status/database", element: <DatabaseStatusPage /> },
+      { path: "azure/servicos", element: <AzureServicesPage /> },
       { path: "profile", element: <ProfilePage /> },
 
       { path: "*", element: <NotFoundPage /> },

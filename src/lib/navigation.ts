@@ -5,6 +5,7 @@ import {
   BookOpen,
   Bot,
   Boxes,
+  Cloud,
   Container,
   Database,
   CalendarClock,
@@ -68,8 +69,14 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard, keywords: "painel indicadores métricas" },
       { label: "Health", to: "/automations/health", icon: Activity, keywords: "saúde automações atrasado" },
       { label: "Tasks", to: "/tasks", icon: ClipboardList, keywords: "execuções fila" },
-      { label: "Database", to: "/status/database", icon: Database, keywords: "banco de dados sql azure dtu travamento consultas lentas capacidade" },
       { label: "Sync", to: "/sync", icon: RefreshCw, requires: "sync", keywords: "painel pessoal sistemas externos ping" },
+    ],
+  },
+  {
+    title: "Azure",
+    items: [
+      { label: "Serviços", to: "/azure/servicos", icon: Cloud, isNew: true, keywords: "azure serviços recursos custo plano app service static web storage blob inventário assinatura gasto estimativa" },
+      { label: "Database", to: "/status/database", icon: Database, keywords: "banco de dados sql azure dtu travamento consultas lentas capacidade" },
     ],
   },
   {
